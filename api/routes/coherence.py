@@ -833,41 +833,71 @@ async def concept_evolution(
 async def list_breakthroughs(
     limit: int = Query(20, ge=1, le=100),
 ):
-    """List detected cognitive breakthroughs."""
-    pool = await _get_pool()
-    async with pool.acquire() as conn:
-        rows = await conn.fetch(
-            """
-            SELECT breakthrough_id, detected_at, breakthrough_type,
-                   title, narrative, evidence_moment_ids, platforms,
-                   concepts, novelty_score, impact_score
-            FROM cognitive_breakthroughs
-            ORDER BY detected_at DESC
-            LIMIT $1
-            """,
-            limit,
-        )
+    """List detected cognitive breakthroughs with employer-confidential terms excluded."""
+    try:
+        pool = await _get_pool()
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(
+                """
+                SELECT breakthrough_id, detected_at, breakthrough_type,
+                       title, narrative, evidence_moment_ids, platforms,
+                       concepts, novelty_score, impact_score
+                FROM cognitive_breakthroughs
+                WHERE LOWER(COALESCE(title, '')) !~ $1
+                  AND LOWER(COALESCE(narrative, '')) !~ $1
+                ORDER BY detected_at DESC
+                LIMIT $2
+                """,
+                _EXCLUDED_EMPLOYER_REGEX,
+                limit,
+            )
+            total_count = await conn.fetchval(
+                """
+                SELECT COUNT(*)
+                FROM cognitive_breakthroughs
+                WHERE LOWER(COALESCE(title, '')) !~ $1
+                  AND LOWER(COALESCE(narrative, '')) !~ $1
+                """,
+                _EXCLUDED_EMPLOYER_REGEX,
+            )
 
-    return {
-        "breakthroughs": [
-            {
-                "breakthrough_id": r["breakthrough_id"],
-                "detected_at": _dt_to_iso(r["detected_at"]),
-                "type": r["breakthrough_type"],
-                "title": r["title"],
-                "narrative": r["narrative"],
-                "evidence_moment_ids": r["evidence_moment_ids"],
-                "platforms": r["platforms"],
-                "concepts": r["concepts"],
-                "novelty_score": float(r["novelty_score"])
-                if r["novelty_score"]
-                else None,
-                "impact_score": float(r["impact_score"]) if r["impact_score"] else None,
-            }
-            for r in rows
-        ],
-        "total": len(rows),
-    }
+        breakthroughs = []
+        for r in rows:
+            title = r["title"] or ""
+            narrative = r["narrative"] or ""
+            concepts = list(r["concepts"] or [])
+            if (
+                _contains_excluded_term(title)
+                or _contains_excluded_term(narrative)
+                or any(_contains_excluded_term(c) for c in concepts)
+            ):
+                continue
+            breakthroughs.append(
+                {
+                    "breakthrough_id": r["breakthrough_id"],
+                    "detected_at": _dt_to_iso(r["detected_at"]),
+                    "type": r["breakthrough_type"],
+                    "title": title,
+                    "narrative": narrative,
+                    "evidence_moment_ids": r["evidence_moment_ids"],
+                    "platforms": list(r["platforms"] or []),
+                    "concepts": concepts,
+                    "novelty_score": float(r["novelty_score"])
+                    if r["novelty_score"]
+                    else None,
+                    "impact_score": float(r["impact_score"])
+                    if r["impact_score"]
+                    else None,
+                }
+            )
+
+        return {
+            "breakthroughs": breakthroughs,
+            "total": int(total_count if total_count is not None else len(breakthroughs)),
+        }
+    except Exception as exc:
+        log.warning("Breakthroughs query degraded (PostgreSQL unavailable): %s", exc)
+        return {"breakthroughs": [], "total": 0, "degraded": True}
 
 
 # -- UCW Knowledge Graph & Coherence Arcs (Tier-1 isolated) ----------------

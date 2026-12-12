@@ -4,7 +4,11 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from api.routes.coherence import coherence_arcs_list, coherence_knowledge_graph
+from api.routes.coherence import (
+    coherence_arcs_list,
+    coherence_knowledge_graph,
+    list_breakthroughs,
+)
 
 
 class _FakeAcquire:
@@ -126,3 +130,55 @@ async def test_coherence_arcs_degrades_gracefully_without_postgres():
     assert data["total"] == 0
     assert data["active"] == 0
     assert data["arcs"] == []
+
+
+@pytest.mark.asyncio
+async def test_breakthroughs_excludes_employer_terms_and_returns_total():
+    conn = AsyncMock()
+    conn.fetch.return_value = [
+        {
+            "breakthrough_id": "bt-1",
+            "detected_at": None,
+            "breakthrough_type": "synthesis",
+            "title": "Cross-domain synthesis: research + memory",
+            "narrative": "Bridge between sovereign memory and research lineage",
+            "evidence_moment_ids": ["cm-1"],
+            "platforms": ["chatgpt", "claude-code"],
+            "concepts": ["memory", "lineage"],
+            "novelty_score": 0.91,
+            "impact_score": 0.85,
+        },
+        {
+            "breakthrough_id": "bt-ezra",
+            "detected_at": None,
+            "breakthrough_type": "synthesis",
+            "title": "EZRA Adecco rollout note",
+            "narrative": "Internal LHH migration notes",
+            "evidence_moment_ids": ["cm-2"],
+            "platforms": ["claude-code"],
+            "concepts": ["ezra"],
+            "novelty_score": 0.5,
+            "impact_score": 0.5,
+        },
+    ]
+    conn.fetchval.return_value = 79
+
+    with patch("api.routes.coherence._get_pool", new=AsyncMock(return_value=_FakePool(conn))):
+        data = await list_breakthroughs(limit=10)
+
+    assert data["total"] == 79
+    assert len(data["breakthroughs"]) == 1
+    assert data["breakthroughs"][0]["breakthrough_id"] == "bt-1"
+
+
+@pytest.mark.asyncio
+async def test_breakthroughs_degrades_gracefully_without_postgres():
+    with patch(
+        "api.routes.coherence._get_pool",
+        new=AsyncMock(side_effect=OSError("postgres unreachable")),
+    ):
+        data = await list_breakthroughs(limit=10)
+
+    assert data["degraded"] is True
+    assert data["total"] == 0
+    assert data["breakthroughs"] == []

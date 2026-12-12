@@ -55,7 +55,9 @@ def _pad_to_dim(vec: Sequence[float], target_dim: int = EMBEDDING_DIM) -> List[f
     return values + [0.0] * (target_dim - len(values))
 
 
-def _load_local_encoder(model_name: str = SBERT_MODEL) -> Callable[[List[str]], List[List[float]]]:
+def _load_local_encoder(
+    model_name: str = SBERT_MODEL, batch_size: int = 64
+) -> Callable[[List[str]], List[List[float]]]:
     """Load local SentenceTransformer encoder (zero paid API calls)."""
     from sentence_transformers import SentenceTransformer
 
@@ -64,7 +66,7 @@ def _load_local_encoder(model_name: str = SBERT_MODEL) -> Callable[[List[str]], 
     def _encode(texts: List[str]) -> List[List[float]]:
         arr = model.encode(
             texts,
-            batch_size=64,
+            batch_size=batch_size,
             convert_to_numpy=True,
             normalize_embeddings=True,
             show_progress_bar=False,
@@ -75,16 +77,23 @@ def _load_local_encoder(model_name: str = SBERT_MODEL) -> Callable[[List[str]], 
 
 
 def _fetch_source_findings(db_path: Path, limit: Optional[int]) -> List[Dict]:
-    """Read findings from antigravity.db (most recent first)."""
+    """Read active findings from antigravity.db (uses findings_active view when present)."""
     if not db_path.exists():
         raise FileNotFoundError(f"Source SQLite database not found: {db_path}")
 
     conn = sqlite3.connect(str(db_path), timeout=5.0)
     conn.row_factory = sqlite3.Row
     try:
+        has_active_view = (
+            conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='view' AND name='findings_active'"
+            ).fetchone()
+            is not None
+        )
+        source_relation = "findings_active" if has_active_view else "findings"
         base_sql = (
             "SELECT id, session_id, content, type, project, confidence, created_at "
-            "FROM findings "
+            f"FROM {source_relation} "
             "WHERE content IS NOT NULL AND length(trim(content)) > 0 "
             "ORDER BY created_at DESC"
         )
@@ -147,7 +156,7 @@ async def backfill_local_findings(
         to_index.append((row, ch, prev[0] if prev is not None else None))
 
     if to_index:
-        encode_fn = encoder or _load_local_encoder(SBERT_MODEL)
+        encode_fn = encoder or _load_local_encoder(SBERT_MODEL, batch_size=batch_size)
     else:
         encode_fn = None
 
