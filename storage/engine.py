@@ -708,6 +708,7 @@ class StorageEngine:
         # Try Qdrant first (if available and not preferring sqlite-vec)
         if self._qdrant_enabled and not self._prefer_sqlite_vec:
             try:
+                self._last_search_engine = "qdrant"
                 return await self.qdrant.semantic_search(
                     query=query,
                     collections=collections,
@@ -717,25 +718,37 @@ class StorageEngine:
             except Exception as e:
                 print(f"Warning: Qdrant search failed, falling back: {e}")
 
-        # Try sqlite-vec
+        # Try sqlite-vec (fall back to FTS if local vector index yields no hits)
         if self._sqlite_vec_enabled and self.sqlite_vec:
             try:
-                findings = await self.sqlite_vec.search_findings(
-                    query, limit, min_score
+                wanted = set(collections) if collections else {"findings", "sessions", "packs"}
+                findings = (
+                    await self.sqlite_vec.search_findings(query, limit, min_score)
+                    if "findings" in wanted
+                    else []
                 )
-                sessions = await self.sqlite_vec.search_sessions(
-                    query, limit, min_score
+                sessions = (
+                    await self.sqlite_vec.search_sessions(query, limit, min_score)
+                    if "sessions" in wanted
+                    else []
                 )
-                packs = await self.sqlite_vec.search_packs(query, limit, min_score)
-                return {
-                    "findings": findings,
-                    "sessions": sessions,
-                    "packs": packs,
-                }
+                packs = (
+                    await self.sqlite_vec.search_packs(query, limit, min_score)
+                    if "packs" in wanted
+                    else []
+                )
+                if findings or sessions or packs:
+                    self._last_search_engine = "sqlite-vec"
+                    return {
+                        "findings": findings,
+                        "sessions": sessions,
+                        "packs": packs,
+                    }
             except Exception as e:
                 print(f"Warning: sqlite-vec search failed, falling back to FTS: {e}")
 
         # Final fallback to SQLite FTS
+        self._last_search_engine = "fts"
         findings = await self.sqlite.search_findings_fts(query, limit)
         return {
             "findings": findings,

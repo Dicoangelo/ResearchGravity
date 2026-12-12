@@ -311,11 +311,55 @@ async def _delegate_research(args: Dict) -> Dict:
 
 
 async def _delegation_status(args: Dict) -> Dict:
-    """Check status of active delegation chain."""
-    chain_id = args["chain_id"]
+    """Check status of an active delegation chain, or summarize active/recent chains if chain_id is omitted."""
+    chain_id = ((args or {}).get("chain_id") or "").strip()
 
     try:
         coordinator = await _get_coordinator()
+
+        if not chain_id:
+            output = "# Delegation Status Overview\n\n"
+            active_chains = getattr(coordinator, "chains", {}) or {}
+            if active_chains:
+                output += f"## Active Chains ({len(active_chains)})\n\n"
+                for cid, chain in list(active_chains.items())[:10]:
+                    st = getattr(chain, "status", "unknown")
+                    output += f"- `{cid}` ({st})\n"
+                output += "\n"
+            else:
+                output += "No active in-memory delegation chains.\n\n"
+
+            # Include recent persisted outcomes from delegation.db when available
+            import sqlite3
+            from pathlib import Path
+
+            evo_db = Path.home() / ".agent-core" / "storage" / "delegation.db"
+            if evo_db.exists():
+                conn = sqlite3.connect(str(evo_db), timeout=1.0)
+                conn.row_factory = sqlite3.Row
+                try:
+                    rows = conn.execute(
+                        "SELECT delegation_id, success, quality_score, subtask_count, timestamp "
+                        "FROM evolution_outcomes ORDER BY timestamp DESC LIMIT 5"
+                    ).fetchall()
+                except sqlite3.OperationalError:
+                    rows = []
+                finally:
+                    conn.close()
+
+                if rows:
+                    output += f"## Recent Completed Chains ({len(rows)})\n\n"
+                    for r in rows:
+                        ok = "success" if r["success"] else "failed"
+                        output += (
+                            f"- `{r['delegation_id']}`: {ok}, quality={r['quality_score']:.2f}, "
+                            f"subtasks={r['subtask_count']}\n"
+                        )
+                    output += "\n"
+
+            output += 'Pass `chain_id="<id>"` to inspect a specific active chain.'
+            return tool_result_content([text_content(output)])
+
         status = await coordinator.get_chain_status(chain_id)
 
         # Format response

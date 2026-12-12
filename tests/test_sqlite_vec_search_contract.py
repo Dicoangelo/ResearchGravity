@@ -284,3 +284,83 @@ def test_load_vec_extension_degrades_gracefully_without_enable_load_extension(tm
 
     loaded = _run(vdb._load_vec_extension(ConnWithoutExtensions()))
     assert loaded is False
+
+
+def test_backfill_local_findings_and_live_vector_search(tmp_path, monkeypatch):
+    import sqlite3
+    from scripts.backfill.backfill_local_vec import backfill_local_findings
+
+    src_db = tmp_path / "antigravity.db"
+    vec_db_path = tmp_path / "antigravity_vec.db"
+
+    conn = sqlite3.connect(str(src_db))
+    conn.execute(
+        """
+        CREATE TABLE findings (
+            id TEXT PRIMARY KEY,
+            session_id TEXT,
+            content TEXT NOT NULL,
+            type TEXT NOT NULL,
+            project TEXT,
+            confidence REAL,
+            created_at TEXT
+        )
+        """
+    )
+    conn.executemany(
+        "INSERT INTO findings VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [
+            ("f-coh", "s1", "Cross-platform coherence detection with HNSW vectors", "insight", "ucw", 0.9, "2026-12-12T01:00:00"),
+            ("f-other", "s2", "Unrelated gardening checklist for tomatoes", "general", "notes", 0.5, "2026-12-12T00:00:00"),
+        ],
+    )
+    conn.commit()
+    conn.close()
+
+    def fake_encoder(texts):
+        out = []
+        for t in texts:
+            if "coherence" in t.lower():
+                out.append([1.0, 0.0, 0.0, 0.0])
+            else:
+                out.append([0.0, 1.0, 0.0, 0.0])
+        return out
+
+    first = _run(
+        backfill_local_findings(
+            source_db=src_db,
+            vec_db_path=vec_db_path,
+            limit=10,
+            encoder=fake_encoder,
+        )
+    )
+    assert first["indexed"] == 2
+    assert first["skipped"] == 0
+    assert first["total_vec_findings"] == 2
+
+    # Second run is resumable and skips unchanged findings
+    second = _run(
+        backfill_local_findings(
+            source_db=src_db,
+            vec_db_path=vec_db_path,
+            limit=10,
+            encoder=fake_encoder,
+        )
+    )
+    assert second["indexed"] == 0
+    assert second["skipped"] == 2
+
+    # Opening SqliteVecDB auto-aligns to local SBERT from vec_index_meta (zero Cohere)
+    monkeypatch.setattr(sv, "get_cohere_client", lambda: object())
+    vdb = SqliteVecDB(db_path=vec_db_path)
+    _run(vdb.initialize())
+    assert vdb._use_sbert_fallback is True
+
+    async def fake_embed_query(text, dimension=sv.EMBEDDING_DIM):
+        return [1.0, 0.0, 0.0, 0.0] + [0.0] * (dimension - 4)
+
+    vdb.embed_query = fake_embed_query
+    hits = _run(vdb.search_findings("coherence", limit=5, min_score=0.5))
+    assert len(hits) == 1
+    assert hits[0]["id"] == "f-coh"
+    assert hits[0]["score"] > 0.99

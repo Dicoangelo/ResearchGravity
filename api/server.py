@@ -769,10 +769,15 @@ if FASTAPI_AVAILABLE:
             results = await storage.semantic_search(
                 query=query, limit=limit, min_score=min_score, collections=coll_list
             )
+            engine_name = getattr(
+                storage,
+                "_last_search_engine",
+                "qdrant" if storage._qdrant_enabled else "fts",
+            )
             return {
                 "query": query,
                 "results": results,
-                "engine": "qdrant" if storage._qdrant_enabled else "fts",
+                "engine": engine_name,
             }
         except Exception as e:
             raise HTTPException(status_code=500, detail=str(e))

@@ -20,6 +20,7 @@ Usage:
 
 import json
 import asyncio
+import os
 import uuid
 from pathlib import Path
 from datetime import datetime
@@ -101,11 +102,12 @@ def get_cohere_client() -> Optional["cohere.Client"]:
 class SqliteVecDB:
     """Vector database using sqlite-vec extension."""
 
-    def __init__(self, db_path: Path = VEC_DB_PATH):
+    def __init__(self, db_path: Path = VEC_DB_PATH, local_only: bool = False):
         self.db_path = db_path
-        self._cohere = get_cohere_client()
+        self._local_only = local_only or os.environ.get("RG_LOCAL_EMBEDDINGS") == "1"
+        self._cohere = None if self._local_only else get_cohere_client()
         self._sbert_model = None
-        self._use_sbert_fallback = False
+        self._use_sbert_fallback = self._local_only
         self._initialized = False
         self._vec_extension_loaded = False
         self._lock = asyncio.Lock()
@@ -177,6 +179,17 @@ class SqliteVecDB:
                 for table_name in VEC_TABLES:
                     await self._create_vec_table(db, table_name)
 
+            # Match query embedding space to stored local SBERT vectors (zero paid API cost)
+            try:
+                cur = await db.execute(
+                    "SELECT value FROM vec_index_meta WHERE key = 'embedding_model'"
+                )
+                row = await cur.fetchone()
+                if row and row[0] == SBERT_MODEL:
+                    self._use_sbert_fallback = True
+            except Exception:
+                pass
+
         self._initialized = True
 
     def _get_schema(self) -> str:
@@ -237,6 +250,12 @@ CREATE TABLE IF NOT EXISTS vector_metadata (
 
 CREATE INDEX IF NOT EXISTS idx_vec_meta_type ON vector_metadata(entity_type);
 CREATE INDEX IF NOT EXISTS idx_vec_meta_entity ON vector_metadata(entity_id);
+
+-- Index metadata (tracks embedding model and dimension to keep query space aligned)
+CREATE TABLE IF NOT EXISTS vec_index_meta (
+    key TEXT PRIMARY KEY,
+    value TEXT
+);
 
 -- Virtual table for vectors (if sqlite-vec available)
 -- This will be created dynamically when extension is loaded

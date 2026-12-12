@@ -121,6 +121,17 @@ class TestToolDispatcher:
         content_text = result["content"][0].get("text", "")
         assert "history" in content_text.lower() or "delegation" in content_text.lower()
 
+    @pytest.mark.asyncio
+    async def test_delegation_status_without_chain_id_returns_overview(self):
+        """Calling delegation_status without chain_id never raises KeyError."""
+        result = await handle_tool("delegation_status", {})
+
+        assert result.get("isError", False) is False
+        assert "content" in result and len(result["content"]) > 0
+        text = result["content"][0].get("text", "")
+        assert "Delegation Status Overview" in text
+        assert "chain_id" in text
+
 
 # ═══════════════════════════════════════════════════════════════════════════
 # Test Tool Registration and Exports
