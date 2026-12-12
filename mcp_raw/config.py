@@ -7,7 +7,7 @@ from pathlib import Path
 class Config:
     # Server identity
     SERVER_NAME = "researchgravity-ucw"
-    SERVER_VERSION = "1.0.0"
+    SERVER_VERSION = "7.0.0"
     PROTOCOL_VERSION = "2024-11-05"
 
     # Platform identification

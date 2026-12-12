@@ -52,7 +52,7 @@ if FASTAPI_AVAILABLE:
     app = FastAPI(
         title="Agent Core API",
         description="REST API for Antigravity Chief of Staff - Knowledge service for OS-App, CareerCoach, and ResearchGravity",
-        version="2.1.0",  # Upgraded with security
+        version="7.0.0",  # ResearchGravity v7.0 UCW Substrate + Coherence + Visual Tier 6
     )
 
     # Security imports
@@ -138,6 +138,11 @@ if FASTAPI_AVAILABLE:
             "http://localhost:5174",
             "http://localhost:5175",
             "http://localhost:8080",
+            "http://127.0.0.1:3000",
+            "http://127.0.0.1:5173",
+            "http://127.0.0.1:5174",
+            "http://127.0.0.1:5175",
+            "http://127.0.0.1:8080",
         ],
         allow_credentials=True,
         allow_methods=[
@@ -383,11 +388,16 @@ if FASTAPI_AVAILABLE:
         """API root - health check."""
         return {
             "service": "Agent Core API",
-            "version": "2.1.0",
+            "version": "7.0.0",
             "status": "healthy",
             "auth_enabled": AUTH_AVAILABLE,
             "timestamp": datetime.now().isoformat(),
         }
+
+    @app.get("/health")
+    async def health() -> Dict[str, Any]:
+        """Health check alias returning the same payload as root()."""
+        return await root()
 
     # ============================================================
     # Authentication Endpoints
@@ -770,7 +780,7 @@ if FASTAPI_AVAILABLE:
     @app.post("/api/v2/findings/batch")
     @rate_limit_write
     async def store_findings_batch(
-        http_request: Request, request: BulkFindingsRequest
+        request: Request, payload: BulkFindingsRequest
     ) -> Dict[str, Any]:
         """
         Store multiple findings in a single transaction.
@@ -783,9 +793,9 @@ if FASTAPI_AVAILABLE:
 
         try:
             count = await storage.store_findings_batch(
-                request.findings, source=request.source
+                payload.findings, source=payload.source
             )
-            return {"status": "success", "stored": count, "source": request.source}
+            return {"status": "success", "stored": count, "source": payload.source}
         except Exception as e:
             raise HTTPException(status_code=500, detail=str(e))
 
@@ -946,7 +956,7 @@ if FASTAPI_AVAILABLE:
     @app.get("/api/v2/graph/related/{session_id}")
     async def related_sessions(
         session_id: str, limit: int = Query(10, ge=1, le=50)
-    ) -> List[Dict[str, Any]]:
+    ) -> Dict[str, Any]:
         """
         Find sessions related to a given session.
 
@@ -984,7 +994,7 @@ if FASTAPI_AVAILABLE:
     @app.get("/api/v2/graph/clusters")
     async def concept_clusters(
         min_size: int = Query(5, ge=2, le=50),
-    ) -> List[Dict[str, Any]]:
+    ) -> Dict[str, Any]:
         """
         Find concept clusters (groups of related sessions/findings).
 
@@ -1031,7 +1041,7 @@ if FASTAPI_AVAILABLE:
     @app.post("/api/v2/predict/session")
     @rate_limit_search  # Expensive computation, treat like search
     async def predict_session_outcome(
-        http_request: Request, request: PredictionRequest
+        request: Request, payload: PredictionRequest
     ) -> Dict[str, Any]:
         """
         Predict session outcome based on multi-dimensional correlation.
@@ -1066,18 +1076,18 @@ if FASTAPI_AVAILABLE:
 
             # Make prediction
             prediction = await engine.predict_session_outcome(
-                intent=request.intent,
-                cognitive_state=request.cognitive_state,
-                available_research=request.available_research,
+                intent=payload.intent,
+                cognitive_state=payload.cognitive_state,
+                available_research=payload.available_research,
             )
 
             # Optionally store for tracking
             prediction_id = None
-            if request.track_prediction:
+            if payload.track_prediction:
                 prediction_id = await engine.store_prediction_for_tracking(
-                    intent=request.intent,
+                    intent=payload.intent,
                     prediction=prediction,
-                    cognitive_state=request.cognitive_state,
+                    cognitive_state=payload.cognitive_state,
                 )
                 prediction["prediction_id"] = prediction_id
 
@@ -1250,7 +1260,7 @@ if FASTAPI_AVAILABLE:
     async def multi_vector_search(
         query: str = Query(..., description="Search query"),
         limit: int = Query(5, ge=1, le=20),
-    ) -> List[Dict[str, Any]]:
+    ) -> Dict[str, Any]:
         """
         Perform multi-dimensional vector search across all dimensions.
 
@@ -1402,7 +1412,7 @@ if FASTAPI_AVAILABLE:
         query: str = Query(..., description="Concept to find related items for"),
         depth: int = Query(2, ge=1, le=3, description="Relationship depth"),
         limit: int = Query(20, ge=1, le=50, description="Max results"),
-    ) -> List[Dict[str, Any]]:
+    ) -> Dict[str, Any]:
         """
         Find concepts related to a query term.
 

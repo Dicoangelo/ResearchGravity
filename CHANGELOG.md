@@ -4,15 +4,17 @@ All notable changes to ResearchGravity are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [7.0.0] - 2026-12-11
 
 ### Added
+- Nano Banana 3 (`gemini-nano-banana-3`) wired across Tier 6 visual profiles (`visual/config.py`, `visual/gemini_native.py`, `visual/refined_pipeline.py`) with regenerated `5440x3060` dark and light architecture diagrams backed by live `antigravity.db` and `ucw_cognitive` metrics
 - Wiring audit (`scripts/audit/wiring_audit.py`) — detects repo-local imports guarded by `try/except` that reference symbols which do not exist. Gates CI on new occurrences; known gaps tracked in an explicit baseline
 - MCP pipeline integration tests now run in CI (26 tests that previously executed nowhere)
 - Keyless YouTube scraper (`youtube_channel_keyless.py`) replacing the dead API-key path, plus a canonical `youtube.db` builder
 - Cascade agreement measurement in CPB precision mode, with an opt-in MAR early-exit gate (ships disabled pending threshold calibration)
 
 ### Fixed
+- **Dashboard HNSW status check.** `mcp_raw/tools/intelligence_tools.py` checked for hardcoded `idx_embedding_cache_hnsw`, falsely reporting the live `idx_ec_hnsw_768` index as pending; now matches any HNSW index on `embedding_768`
 - **ReACT synthesis silently ran 3 of its 4 tools.** `coherence_search` imported a `CoherenceDetector` that does not exist; the broad `except` reported "unavailable" and the run continued reporting 4 tool calls
 - **The 4Ds delegation gate never used an LLM.** `four_ds.py` imported a non-existent `LLMRequest`, forcing `HAS_LLM_CLIENT = False` on every run. The unreachable block held three further never-executed bugs: a sync `get_llm_client()` awaited, a `client.generate()` method that does not exist, and an `LLMResponse` treated as a `str`
 - `CaptureEngine.recent_events()` raised `TypeError` on every call — it slice-indexed a `deque`, which does not support slicing

@@ -651,10 +651,10 @@ async def _dashboard_snapshot(args: Dict) -> Dict:
             "SELECT COUNT(*) FROM coherence_moments WHERE confidence >= 0.70 AND confidence < 0.80"
         )
 
-        # HNSW index status
+        # HNSW index status (match any HNSW index over embedding_768)
         has_hnsw = await conn.fetchval(
-            "SELECT EXISTS(SELECT 1 FROM pg_indexes WHERE indexname='idx_embedding_cache_hnsw' "
-            "AND indexdef LIKE '%embedding_768%')"
+            "SELECT EXISTS(SELECT 1 FROM pg_indexes WHERE tablename='embedding_cache' "
+            "AND indexdef ILIKE '%USING hnsw%' AND indexdef LIKE '%embedding_768%')"
         )
 
     out = "# UCW Dashboard\n\n"

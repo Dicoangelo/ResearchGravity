@@ -53,6 +53,9 @@ except ImportError:
 
 # ── Cost table (per image, by resolution) ────────────────────────
 IMAGE_COST = {
+    "gemini-nano-banana-3": {"1K": 0.039, "2K": 0.134, "4K": 0.240},
+    "gemini-3-pro-image": {"1K": 0.039, "2K": 0.134, "4K": 0.240},
+    "gemini-nano-banana-2.1": {"1K": 0.0336, "2K": 0.0336, "4K": 0.0336},
     "gemini-3-pro-image-preview": {"1K": 0.039, "2K": 0.134, "4K": 0.240},
     "gemini-2.5-flash-image": {"1K": 0.019, "2K": 0.067, "4K": None},
 }
@@ -153,7 +156,7 @@ class GeminiImageGenerator:
             resolution: "1K", "2K", or "4K" (default from config or quality tier)
             aspect_ratio: "1:1", "5:4", "9:16", "16:9", "3:4", "4:3" (optional)
             quality: "max", "high", or "fast" (overrides resolution if set)
-            model: Image model override (default: gemini-3-pro-image-preview)
+            model: Image model override (default: gemini-nano-banana-3)
             input_images: List of image paths for editing/composition (up to 14)
             use_search_grounding: Enable Google Search grounding for factual content
             output_dir: Directory to save output (default: visual_assets/)
@@ -378,7 +381,7 @@ class GeminiImageGenerator:
         return GENAI_AVAILABLE
 
     @staticmethod
-    def supported_resolutions(model: str = "gemini-3-pro-image-preview") -> List[str]:
+    def supported_resolutions(model: str = "gemini-nano-banana-3") -> List[str]:
         """Get supported resolutions for a model."""
         info = AVAILABLE_IMAGE_MODELS.get(model, {})
         return info.get("resolutions", ["1K", "2K", "4K"])

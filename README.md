@@ -11,23 +11,24 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-6.1.0-00d9ff?style=for-the-badge" alt="Version" />
+  <img src="https://img.shields.io/badge/Version-7.0.0-00d9ff?style=for-the-badge" alt="Version" />
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python" />
   <img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="License" />
   <img src="https://img.shields.io/badge/Status-Production-success?style=for-the-badge" alt="Status" />
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Sessions-114+-4a0080?style=for-the-badge" alt="Sessions" />
-  <img src="https://img.shields.io/badge/Findings-2,530+-00d9ff?style=for-the-badge" alt="Findings" />
-  <img src="https://img.shields.io/badge/URLs-8,935+-1a1a2e?style=for-the-badge" alt="URLs" />
-  <img src="https://img.shields.io/badge/Tokens-27M+-success?style=for-the-badge" alt="Tokens" />
+  <img src="https://img.shields.io/badge/Sessions-8,159-4a0080?style=for-the-badge" alt="Sessions" />
+  <img src="https://img.shields.io/badge/Findings-34,141-00d9ff?style=for-the-badge" alt="Findings" />
+  <img src="https://img.shields.io/badge/Papers-8,055-10b981?style=for-the-badge" alt="Papers" />
+  <img src="https://img.shields.io/badge/URLs-8,980-1a1a2e?style=for-the-badge" alt="URLs" />
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Graph_Nodes-11,579-purple?style=for-the-badge" alt="Graph Nodes" />
-  <img src="https://img.shields.io/badge/API_Endpoints-25-blue?style=for-the-badge" alt="API Endpoints" />
-  <img src="https://img.shields.io/badge/Critics-3-orange?style=for-the-badge" alt="Critics" />
+  <img src="https://img.shields.io/badge/UCW_Events-263,955-purple?style=for-the-badge" alt="UCW Events" />
+  <img src="https://img.shields.io/badge/MCP_Tools-44-6366f1?style=for-the-badge" alt="MCP Tools" />
+  <img src="https://img.shields.io/badge/API_Routes-56-blue?style=for-the-badge" alt="API Routes" />
+  <img src="https://img.shields.io/badge/Critics-4-orange?style=for-the-badge" alt="Critics" />
 </p>
 
 <p align="center">
@@ -388,7 +389,7 @@ Traditional research workflows fail at the frontier:
 
 <p align="center">
   <a href="docs/architecture-dark.png">
-    <img src="docs/architecture-dark.png" alt="ResearchGravity v6.1 — 6-Tier Sovereign Research Intelligence System (Dark)" width="100%" />
+    <img src="docs/architecture-dark.png" alt="ResearchGravity - 6-Tier Sovereign Research Intelligence System (Dark, 5440x3060)" width="100%" />
   </a>
 </p>
 
@@ -396,7 +397,7 @@ Traditional research workflows fail at the frontier:
 <summary>View light mode architecture</summary>
 <p align="center">
   <a href="docs/architecture-light.png">
-    <img src="docs/architecture-light.png" alt="ResearchGravity v6.1 Architecture — Light Mode" width="100%" />
+    <img src="docs/architecture-light.png" alt="ResearchGravity Architecture - Light Mode (5440x3060)" width="100%" />
   </a>
 </p>
 </details>

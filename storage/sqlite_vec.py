@@ -71,6 +71,7 @@ EMBEDDING_MODEL = "embed-v4.0"
 EMBEDDING_MODEL_V3 = "embed-english-v3.0"  # Legacy fallback
 EMBEDDING_DIM = 1024  # Default dimension (balanced quality/storage)
 EMBEDDING_DIM_OPTIONS = [256, 512, 1024, 1536]  # Matryoshka dimensions
+VEC_TABLES = ("findings", "sessions", "packs")
 
 
 def get_cohere_client() -> Optional["cohere.Client"]:
@@ -106,6 +107,7 @@ class SqliteVecDB:
         self._sbert_model = None
         self._use_sbert_fallback = False
         self._initialized = False
+        self._vec_extension_loaded = False
         self._lock = asyncio.Lock()
         self._embed_cache: Dict[str, List[float]] = {}
 
@@ -129,6 +131,31 @@ class SqliteVecDB:
             return embedding[:target_dim]
         return embedding + [0.0] * (target_dim - len(embedding))
 
+    async def _load_vec_extension(self, db: aiosqlite.Connection) -> bool:
+        """Load the sqlite-vec extension when supported by the sqlite3 build."""
+        if not SQLITE_VEC_AVAILABLE:
+            return False
+
+        if not hasattr(db, "enable_load_extension"):
+            logger.warning(
+                "sqlite3 build lacks enable_load_extension; running in metadata/FTS fallback mode"
+            )
+            return False
+
+        try:
+            await db.enable_load_extension(True)
+            try:
+                await db.load_extension(sqlite_vec.loadable_path())
+            finally:
+                await db.enable_load_extension(False)
+            return True
+        except Exception as e:
+            logger.warning(
+                "Failed to load sqlite-vec extension; continuing in metadata/FTS fallback mode",
+                extra={"error": str(e)},
+            )
+            return False
+
     async def initialize(self):
         """Initialize the vector database."""
         if self._initialized:
@@ -138,13 +165,17 @@ class SqliteVecDB:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
 
         async with aiosqlite.connect(self.db_path) as db:
-            # Load sqlite-vec extension
-            if SQLITE_VEC_AVAILABLE:
-                await db.execute("SELECT load_extension('vec0')")
+            # Load sqlite-vec extension when supported
+            self._vec_extension_loaded = await self._load_vec_extension(db)
 
             # Create schema
             await db.executescript(self._get_schema())
             await db.commit()
+
+            # Pre-create virtual vector tables so search never hits "no such table"
+            if self._vec_extension_loaded:
+                for table_name in VEC_TABLES:
+                    await self._create_vec_table(db, table_name)
 
         self._initialized = True
 
@@ -390,11 +421,7 @@ CREATE INDEX IF NOT EXISTS idx_vec_meta_entity ON vector_metadata(entity_id);
             conn = await aiosqlite.connect(self.db_path)
             conn.row_factory = aiosqlite.Row
 
-            if SQLITE_VEC_AVAILABLE:
-                try:
-                    await conn.execute("SELECT load_extension('vec0')")
-                except Exception:
-                    pass
+            await self._load_vec_extension(conn)
 
             try:
                 yield conn
@@ -503,7 +530,11 @@ CREATE INDEX IF NOT EXISTS idx_vec_meta_entity ON vector_metadata(entity_id);
         async with self.connection() as db:
             results = []
 
-            if query_embedding and SQLITE_VEC_AVAILABLE:
+            if (
+                query_embedding
+                and SQLITE_VEC_AVAILABLE
+                and getattr(self, "_vec_extension_loaded", True)
+            ):
                 try:
                     import struct
 
@@ -789,7 +820,11 @@ CREATE INDEX IF NOT EXISTS idx_vec_meta_entity ON vector_metadata(entity_id);
 
             # Vector search
             query_embedding = await self.embed_query(query)
-            if query_embedding and SQLITE_VEC_AVAILABLE:
+            if (
+                query_embedding
+                and SQLITE_VEC_AVAILABLE
+                and getattr(self, "_vec_extension_loaded", True)
+            ):
                 try:
                     import struct
 

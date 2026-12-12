@@ -239,3 +239,48 @@ def test_packs_min_score_default(db):
     conn = FakeConn({"vec_packs": [("pk1", "c", _meta(), 0.65)]})  # score 0.35
     db._set_conn(conn)
     assert _run(db.search_packs("q")) == []  # default min_score 0.4 filters it
+
+
+# --- initialization and virtual table schema ---
+
+
+def test_initialize_creates_vec_tables_and_searches_cleanly(tmp_path, monkeypatch, caplog):
+    monkeypatch.setattr(sv, "get_cohere_client", lambda: None)
+    vdb = SqliteVecDB(db_path=tmp_path / "vec_init.db")
+
+    async def fake_embed_query(text, dimension=sv.EMBEDDING_DIM):
+        return [0.0] * sv.EMBEDDING_DIM
+
+    vdb.embed_query = fake_embed_query
+    _run(vdb.initialize())
+
+    assert vdb._initialized is True
+    assert vdb._vec_extension_loaded is True
+
+    async def _inspect():
+        async with vdb.connection() as conn:
+            cur = await conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'vec_%'"
+            )
+            return {r[0] for r in await cur.fetchall()}
+
+    tables = _run(_inspect())
+    for expected in ("vec_findings", "vec_sessions", "vec_packs"):
+        assert expected in tables
+
+    with caplog.at_level("WARNING"):
+        results = _run(vdb.search_findings("coherence", limit=3))
+
+    assert results == []
+    assert "no such table" not in caplog.text
+
+
+def test_load_vec_extension_degrades_gracefully_without_enable_load_extension(tmp_path, monkeypatch):
+    monkeypatch.setattr(sv, "get_cohere_client", lambda: None)
+    vdb = SqliteVecDB(db_path=tmp_path / "vec_noext.db")
+
+    class ConnWithoutExtensions:
+        pass
+
+    loaded = _run(vdb._load_vec_extension(ConnWithoutExtensions()))
+    assert loaded is False

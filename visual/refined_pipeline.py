@@ -394,6 +394,9 @@ Provide your response strictly in the following JSON format:
 
 # ── Per-image cost table ─────────────────────────────────────────────────
 IMAGE_COST = {
+    "gemini-nano-banana-3": {"1K": 0.039, "2K": 0.134, "4K": 0.240},
+    "gemini-3-pro-image": {"1K": 0.039, "2K": 0.134, "4K": 0.240},
+    "gemini-nano-banana-2.1": {"1K": 0.0336, "2K": 0.0336, "4K": 0.0336},
     "gemini-3-pro-image-preview": {"1K": 0.039, "2K": 0.134, "4K": 0.240},
     "gemini-2.5-flash-image": {"1K": 0.019, "2K": 0.067, "4K": None},
     "imagen-4.0-ultra-generate-001": {"1K": 0.080, "2K": 0.120, "4K": None},

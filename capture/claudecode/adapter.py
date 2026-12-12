@@ -1,12 +1,9 @@
 """
-Claude Code Adapter — Session transcript watcher.
+Claude Code Adapter - Session transcript watcher.
 
-Watches ~/.claude/projects/-Users-dicoangelo/*.jsonl for new/modified
-session transcripts. Extracts user + assistant text messages with
-rich context (tool use, working directory, git branch, model info).
-
-This is the richest data source — full conversation transcripts with
-metadata that no other platform provides.
+Watches ~/.claude/projects/*/*.jsonl for new/modified session transcripts across
+all non-excluded Claude Code project directories. Extracts user + assistant text
+messages with rich context (tool use, working directory, git branch, model info).
 
 Stores watermark in ~/.ucw/capture_state/claudecode.json
 """
@@ -15,7 +12,7 @@ import json
 import logging
 import time
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 from ..base import CapturedEvent, PlatformAdapter, AdapterStatus
 from .. import config as cfg
@@ -23,8 +20,14 @@ from .normalizer import ClaudeCodeNormalizer
 
 log = logging.getLogger("capture.claudecode")
 
-# Session transcript directory
-TRANSCRIPT_DIR = Path.home() / ".claude" / "projects" / "-Users-dicoangelo"
+# Root directory containing per-project Claude Code session transcript folders
+PROJECTS_DIR = Path.home() / ".claude" / "projects"
+
+# Legacy single-project path kept for backward compatibility
+TRANSCRIPT_DIR = PROJECTS_DIR / "-Users-dicoangelo"
+
+# Employer-confidential terms excluded from personal UCW capture
+EXCLUDED_PROJECT_TERMS: Tuple[str, ...] = ("ezra", "adecco", "lhh", "helloezra")
 
 # Message types to capture (skip progress, file-history-snapshot, queue-operation)
 CAPTURE_TYPES = {"user", "assistant"}
@@ -36,11 +39,22 @@ MIN_TEXT_LENGTH = 20
 class ClaudeCodeAdapter(PlatformAdapter):
     """Live capture from Claude Code CLI session transcripts."""
 
-    def __init__(self):
+    def __init__(
+        self,
+        projects_dir: Optional[Path] = None,
+        excluded_terms: Optional[Tuple[str, ...]] = None,
+        watermark_path: Optional[Path] = None,
+    ):
         self._pool = None
-        self._transcript_dir = TRANSCRIPT_DIR
+        self._projects_dir = Path(projects_dir) if projects_dir is not None else PROJECTS_DIR
+        self._transcript_dir = self._projects_dir
+        self._excluded_terms = (
+            tuple(t.lower() for t in excluded_terms)
+            if excluded_terms is not None
+            else EXCLUDED_PROJECT_TERMS
+        )
         self._normalizer = ClaudeCodeNormalizer()
-        self._watermark = _Watermark()
+        self._watermark = _Watermark(path=watermark_path)
         self._last_poll: float = 0
         self._events_captured: int = 0
         self._healthy = False
@@ -54,32 +68,78 @@ class ClaudeCodeAdapter(PlatformAdapter):
     def platform(self) -> str:
         return "claude-code"
 
+    def _is_excluded(self, text: str) -> bool:
+        """Return True if a project dir name or cwd matches an excluded employer term."""
+        if not text or not self._excluded_terms:
+            return False
+        lowered = text.lower()
+        return any(term in lowered for term in self._excluded_terms)
+
+    def _discover_project_dirs(self) -> Tuple[List[Path], int]:
+        """Discover non-excluded project directories under self._projects_dir.
+
+        Returns (included_dirs, excluded_dir_count).
+        """
+        if not self._projects_dir.exists():
+            return [], 0
+
+        included: List[Path] = []
+        excluded = 0
+
+        # Support direct single-project directory override as well as ~/.claude/projects root
+        if any(self._projects_dir.glob("*.jsonl")):
+            if self._is_excluded(self._projects_dir.name):
+                excluded += 1
+            else:
+                included.append(self._projects_dir)
+
+        for entry in sorted(self._projects_dir.iterdir()):
+            if not entry.is_dir():
+                continue
+            if self._is_excluded(entry.name):
+                excluded += 1
+                continue
+            included.append(entry)
+
+        return included, excluded
+
+    def _discover_jsonl_files(self) -> List[Path]:
+        """Discover all *.jsonl transcript files across non-excluded project dirs."""
+        project_dirs, _ = self._discover_project_dirs()
+        files: List[Path] = []
+        for project_dir in project_dirs:
+            files.extend(sorted(project_dir.glob("*.jsonl")))
+        return files
+
     async def initialize(self, pool) -> bool:
         self._pool = pool
         self._watermark.load()
 
-        if not self._transcript_dir.exists():
-            log.warning(f"Claude Code transcript dir not found: {self._transcript_dir}")
+        if not self._projects_dir.exists():
+            log.warning(f"Claude Code projects dir not found: {self._projects_dir}")
             self._error = "Transcript directory not found"
             self._healthy = False
             return False
 
-        session_count = len(list(self._transcript_dir.glob("*.jsonl")))
+        project_dirs, excluded_count = self._discover_project_dirs()
+        jsonl_files = self._discover_jsonl_files()
         log.info(
-            f"Claude Code transcripts found: {session_count} sessions in {self._transcript_dir}"
+            f"Claude Code transcripts found: {len(jsonl_files)} sessions across "
+            f"{len(project_dirs)} project dirs in {self._projects_dir} "
+            f"({excluded_count} excluded)"
         )
         self._healthy = True
         return True
 
     async def poll(self) -> List[CapturedEvent]:
-        """Scan for new/modified session transcripts and extract messages."""
+        """Scan all non-excluded project dirs for new/modified session transcripts."""
         events: List[CapturedEvent] = []
 
-        if not self._transcript_dir.exists():
+        if not self._projects_dir.exists():
             return events
 
         try:
-            for jsonl_file in self._transcript_dir.glob("*.jsonl"):
+            for jsonl_file in self._discover_jsonl_files():
                 session_id = jsonl_file.stem
                 mtime = jsonl_file.stat().st_mtime
 
@@ -101,7 +161,7 @@ class ClaudeCodeAdapter(PlatformAdapter):
                 )
                 events.extend(session_events)
 
-                # Update watermark
+                # Update watermark (keyed by session_id for backward compatibility)
                 self._watermark.seen_sessions[session_id] = {
                     "mtime": mtime,
                     "lines": last_seen_line + lines_read,
@@ -130,7 +190,7 @@ class ClaudeCodeAdapter(PlatformAdapter):
             error=self._error,
         )
 
-    # ── transcript extraction ────────────────────────────
+    # -- transcript extraction ----------------------------
 
     def _extract_session(
         self,
@@ -163,6 +223,10 @@ class ClaudeCodeAdapter(PlatformAdapter):
                     if msg_type not in CAPTURE_TYPES:
                         continue
 
+                    cwd = record.get("cwd", "")
+                    if self._is_excluded(cwd):
+                        continue
+
                     # Extract text content
                     text, role, metadata = self._parse_record(record, msg_type)
                     if not text or len(text) < MIN_TEXT_LENGTH:
@@ -185,7 +249,8 @@ class ClaudeCodeAdapter(PlatformAdapter):
                     metadata.update(
                         {
                             "session_id": session_id,
-                            "cwd": record.get("cwd", ""),
+                            "project_dir": jsonl_path.parent.name,
+                            "cwd": cwd,
                             "git_branch": record.get("gitBranch", ""),
                             "version": record.get("version", ""),
                         }
@@ -277,14 +342,14 @@ class ClaudeCodeAdapter(PlatformAdapter):
         return "", "", {}
 
 
-# ── watermark ────────────────────────────────────────────────
+# -- watermark ------------------------------------------------
 
 
 class _Watermark:
     """Track scanned sessions and line positions."""
 
-    def __init__(self):
-        self.path = cfg.STATE_DIR / "claudecode.json"
+    def __init__(self, path: Optional[Path] = None):
+        self.path = Path(path) if path is not None else cfg.STATE_DIR / "claudecode.json"
         self.seen_sessions: Dict[str, Dict] = {}
 
     def load(self) -> None:
@@ -300,6 +365,7 @@ class _Watermark:
 
     def save(self) -> None:
         try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
             self.path.write_text(
                 json.dumps(
                     {

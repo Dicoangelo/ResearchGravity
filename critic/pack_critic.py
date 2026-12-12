@@ -101,20 +101,9 @@ class PackCritic(CriticBase):
         if pack_data:
             return self._analyze_pack(pack_data, target_id)
 
-        # Try to load from file
-        pack_file = self.packs_dir / f"{target_id}.json"
-        if not pack_file.exists():
-            # Try alternative locations
-            alt_paths = [
-                self.packs_dir / target_id / "pack.json",
-                Path.home() / ".claude/context-packs" / f"{target_id}.json",
-            ]
-            for alt in alt_paths:
-                if alt.exists():
-                    pack_file = alt
-                    break
-
-        if not pack_file.exists():
+        # Try to load from file (direct path, legacy root layout, or nested *.pack.json dirs)
+        pack_file = self._resolve_pack_file(target_id)
+        if pack_file is None:
             return {"exists": False}
 
         try:
@@ -128,32 +117,84 @@ class PackCritic(CriticBase):
                 "metrics": {},
             }
 
+    def _resolve_pack_file(self, target_id: str) -> Optional[Path]:
+        """Resolve a pack ID or path across flat and nested pack directories."""
+        direct = Path(target_id)
+        if direct.is_file():
+            return direct
+
+        candidates = [
+            self.packs_dir / target_id,
+            self.packs_dir / f"{target_id}.json",
+            self.packs_dir / f"{target_id}.pack.json",
+            self.packs_dir / target_id / "pack.json",
+            Path.home() / ".claude/context-packs" / f"{target_id}.json",
+            Path.home() / ".claude/context-packs" / f"{target_id}.pack.json",
+        ]
+        for candidate in candidates:
+            if candidate.is_file():
+                return candidate
+
+        # Search nested category dirs (e.g. domain/, pattern/, project/) for *.pack.json / *.json
+        stem = target_id
+        for suffix in (".pack.json", ".json"):
+            if stem.endswith(suffix):
+                stem = stem[: -len(suffix)]
+                break
+
+        if self.packs_dir.exists():
+            for pattern in (f"{stem}.pack.json", f"{stem}.json"):
+                matches = sorted(self.packs_dir.rglob(pattern))
+                for match in matches:
+                    if match.is_file():
+                        return match
+
+        return None
+
     def _analyze_pack(self, pack_data: Dict[str, Any], pack_id: str) -> Dict[str, Any]:
-        """Analyze pack content and structure."""
+        """Analyze pack content and structure (supports both v2 *.pack.json and legacy schemas)."""
         evidence = {
             "exists": True,
             "pack_data": pack_data,
             "metrics": {},
         }
 
-        # Get basic info
+        # Get basic info (legacy 'content' or v2 'context'/'principles'/'prompts')
         content = pack_data.get("content", {})
-        if isinstance(content, str):
-            text_content = content
-        else:
-            text_content = json.dumps(content)
+        context = pack_data.get("context", {})
+        metadata = pack_data.get("metadata", {})
+        if not isinstance(metadata, dict):
+            metadata = {}
 
-        # Token estimation (~4 chars per token)
-        tokens = pack_data.get("tokens", len(text_content) // 4)
+        if isinstance(content, str) and content:
+            text_content = content
+        elif content:
+            text_content = json.dumps(content)
+        elif context:
+            text_content = json.dumps(context)
+        else:
+            text_content = ""
+
+        # Token count: prefer explicit v2 size_tokens / metadata.estimated_tokens / legacy tokens
+        tokens = pack_data.get("tokens")
+        if tokens is None:
+            tokens = pack_data.get("size_tokens")
+        if tokens is None:
+            tokens = metadata.get("estimated_tokens")
+        if tokens is None:
+            tokens = len(text_content) // 4
         evidence["metrics"]["tokens"] = tokens
 
         # Get pack type
         pack_type = pack_data.get("type", "unknown")
         evidence["metrics"]["type"] = pack_type
 
-        # Keywords
-        keywords = []
-        if isinstance(content, dict):
+        # Keywords: support top-level 'keywords' (v2) and legacy 'content.keywords'
+        keywords: List[str] = []
+        top_keywords = pack_data.get("keywords")
+        if isinstance(top_keywords, list) and top_keywords:
+            keywords = top_keywords
+        elif isinstance(content, dict) and isinstance(content.get("keywords"), list):
             keywords = content.get("keywords", [])
         evidence["metrics"]["keyword_count"] = len(keywords)
         evidence["keywords"] = keywords
@@ -168,21 +209,32 @@ class PackCritic(CriticBase):
                 update_date = datetime.fromisoformat(updated_at.replace("Z", "+00:00"))
                 days_old = (datetime.now(update_date.tzinfo) - update_date).days
                 evidence["metrics"]["days_since_update"] = days_old
-            except:
+            except Exception:
                 evidence["metrics"]["days_since_update"] = None
 
-        # Content structure
-        if isinstance(content, dict):
-            evidence["metrics"]["has_description"] = bool(content.get("description"))
-            evidence["metrics"]["has_sections"] = bool(content.get("sections"))
-            evidence["metrics"]["section_count"] = len(content.get("sections", []))
-        else:
-            evidence["metrics"]["has_description"] = False
-            evidence["metrics"]["has_sections"] = False
+        # Content structure: support top-level description (v2) and legacy content.description
+        has_description = bool(pack_data.get("description"))
+        if not has_description and isinstance(content, dict):
+            has_description = bool(content.get("description"))
+        evidence["metrics"]["has_description"] = has_description
 
-        # Source info
-        evidence["metrics"]["has_source"] = bool(pack_data.get("source"))
-        evidence["metrics"]["source"] = pack_data.get("source", "unknown")
+        # Sections: legacy content.sections, v2 principles, or structured context keys
+        sections = None
+        if isinstance(content, dict) and content.get("sections"):
+            sections = content.get("sections")
+        elif pack_data.get("principles"):
+            sections = pack_data.get("principles")
+        elif isinstance(context, dict) and context:
+            sections = list(context.keys())
+        evidence["metrics"]["has_sections"] = bool(sections)
+        evidence["metrics"]["section_count"] = len(sections) if sections else 0
+
+        # Source info: support source, source_sessions, or metadata.source
+        source = pack_data.get("source") or metadata.get("source")
+        if not source and pack_data.get("source_sessions"):
+            source = "sessions"
+        evidence["metrics"]["has_source"] = bool(source)
+        evidence["metrics"]["source"] = source or "unknown"
 
         return evidence
 

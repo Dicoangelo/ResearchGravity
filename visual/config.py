@@ -5,13 +5,13 @@ Reads from ~/.agent-core/config.json and environment variables.
 Supports switchable model profiles across the full Google Gemini + Imagen ecosystem.
 
 Profiles:
-  max         — gemini-3.1-pro-preview + Nano Banana Pro (4K), 5 iters
-  max-imagen  — gemini-3.1-pro-preview + Imagen 4 Ultra (2K), 5 iters
-  balanced    — gemini-3-pro-preview + Nano Banana Pro (2K), 3 iters
-  fast        — gemini-3-flash-preview + Nano Banana (2K), 3 iters
-  fast-imagen — gemini-3-flash-preview + Imagen 4 Fast (1K), 2 iters
-  budget      — gemini-2.5-flash-lite + Nano Banana (1K), 2 iters
-  custom      — user-defined models from config.json
+  max         - gemini-3.1-pro-preview + Nano Banana 3 (4K), 5 iters
+  max-imagen  - gemini-3.1-pro-preview + Nano Banana Pro GA (2K), 5 iters (legacy alias)
+  balanced    - gemini-3-pro-preview + Nano Banana 3 (2K), 3 iters
+  fast        - gemini-3-flash-preview + Nano Banana (2K), 3 iters
+  fast-imagen - gemini-3-flash-preview + Nano Banana (1K), 2 iters (legacy alias)
+  budget      - gemini-2.5-flash-lite + Nano Banana (1K), 2 iters
+  custom      - user-defined models from config.json
 """
 
 import json
@@ -28,34 +28,34 @@ from typing import Dict, Optional
 PROFILES: Dict[str, dict] = {
     "max": {
         "vlm_model": "gemini-3.1-pro-preview",
-        "image_model": "gemini-3-pro-image-preview",
+        "image_model": "gemini-nano-banana-3",
         "image_resolution": "4k",
         "max_iterations": 5,
         "cost_budget_per_diagram": 0.50,
         "cost_budget_per_session": 5.00,
-        "description": "Maximum quality — Gemini 3.1 Pro VLM + Nano Banana Pro 4K, 5 critic rounds",
+        "description": "Maximum quality - Gemini 3.1 Pro VLM + Nano Banana 3 4K, 5 critic rounds",
         "est_cost_per_diagram": 0.35,
         "est_time_seconds": 90,
     },
     "max-imagen": {
         "vlm_model": "gemini-3.1-pro-preview",
-        "image_model": "imagen-4.0-ultra-generate-001",
+        "image_model": "gemini-3-pro-image",
         "image_resolution": "2k",
         "max_iterations": 5,
         "cost_budget_per_diagram": 0.60,
         "cost_budget_per_session": 6.00,
-        "description": "Maximum photorealism — Gemini 3.1 Pro VLM + Imagen 4 Ultra 2K, 5 rounds",
-        "est_cost_per_diagram": 0.40,
-        "est_time_seconds": 95,
+        "description": "High fidelity (legacy max-imagen alias) - Gemini 3.1 Pro VLM + Nano Banana Pro GA 2K, 5 rounds",
+        "est_cost_per_diagram": 0.35,
+        "est_time_seconds": 90,
     },
     "balanced": {
         "vlm_model": "gemini-3-pro-preview",
-        "image_model": "gemini-3-pro-image-preview",
+        "image_model": "gemini-nano-banana-3",
         "image_resolution": "2k",
         "max_iterations": 3,
         "cost_budget_per_diagram": 0.30,
         "cost_budget_per_session": 3.00,
-        "description": "Best value — Gemini 3 Pro VLM + Nano Banana Pro 2K, 3 rounds",
+        "description": "Best value - Gemini 3 Pro VLM + Nano Banana 3 2K, 3 rounds",
         "est_cost_per_diagram": 0.18,
         "est_time_seconds": 55,
     },
@@ -72,12 +72,12 @@ PROFILES: Dict[str, dict] = {
     },
     "fast-imagen": {
         "vlm_model": "gemini-3-flash-preview",
-        "image_model": "imagen-4.0-fast-generate-001",
+        "image_model": "gemini-2.5-flash-image",
         "image_resolution": "1k",
         "max_iterations": 2,
         "cost_budget_per_diagram": 0.10,
         "cost_budget_per_session": 1.50,
-        "description": "Fast Imagen — Gemini 3 Flash VLM + Imagen 4 Fast 1K, 2 rounds",
+        "description": "Fast generation (legacy fast-imagen alias) - Gemini 3 Flash VLM + Nano Banana 1K, 2 rounds",
         "est_cost_per_diagram": 0.04,
         "est_time_seconds": 20,
     },
@@ -136,6 +136,39 @@ AVAILABLE_VLM_MODELS = {
 
 AVAILABLE_IMAGE_MODELS = {
     # ── Nano Banana family (native Gemini image gen) ──
+    "gemini-nano-banana-3": {
+        "description": "Nano Banana 3 - frontier native image gen with thinking, 4K text fidelity & multi-turn edits",
+        "family": "nano-banana",
+        "resolutions": ["1k", "2k", "4k"],
+        "cost_1k": 0.039,
+        "cost_2k": 0.134,
+        "cost_4k": 0.240,
+        "max_reference_images": 14,
+        "supports_thinking": True,
+        "supports_search_grounding": True,
+    },
+    "gemini-3-pro-image": {
+        "description": "Nano Banana Pro GA - crispest face/identity fidelity (verified 2026-10-16 vs 2.1)",
+        "family": "nano-banana",
+        "resolutions": ["1k", "2k", "4k"],
+        "cost_1k": 0.039,
+        "cost_2k": 0.134,
+        "cost_4k": 0.240,
+        "max_reference_images": 14,
+        "supports_thinking": True,
+        "supports_search_grounding": True,
+    },
+    "gemini-nano-banana-2.1": {
+        "description": "Nano Banana 2.1 - newest (2026-10-06), native 4K, best fidelity + multi-turn consistency",
+        "family": "nano-banana",
+        "resolutions": ["1k", "2k", "4k"],
+        "cost_1k": 0.0336,  # AI Studio list price: $0.0336/output image
+        "cost_2k": 0.0336,
+        "cost_4k": 0.0336,
+        "max_reference_images": 14,
+        "supports_thinking": True,
+        "supports_search_grounding": True,
+    },
     "gemini-3-pro-image-preview": {
         "description": "Nano Banana Pro — best native quality (Gemini 3 Pro)",
         "family": "nano-banana",
@@ -158,10 +191,11 @@ AVAILABLE_IMAGE_MODELS = {
         "supports_thinking": False,
         "supports_search_grounding": False,
     },
-    # ── Imagen 4 family (dedicated image generation) ──
+    # ── Imagen 4 family (deprecated on Gemini v1beta: returns 404 NOT_FOUND) ──
     "imagen-4.0-ultra-generate-001": {
-        "description": "Imagen 4 Ultra — maximum photorealism & fidelity",
+        "description": "DEPRECATED (404 on Gemini v1beta) - use gemini-3-pro-image or gemini-nano-banana-3",
         "family": "imagen",
+        "deprecated": True,
         "resolutions": ["1k", "2k"],
         "cost_1k": 0.080,
         "cost_2k": 0.120,
@@ -171,8 +205,9 @@ AVAILABLE_IMAGE_MODELS = {
         "supports_search_grounding": False,
     },
     "imagen-4.0-generate-001": {
-        "description": "Imagen 4 Standard — high quality text-to-image",
+        "description": "DEPRECATED (404 on Gemini v1beta) - use gemini-3-pro-image or gemini-nano-banana-3",
         "family": "imagen",
+        "deprecated": True,
         "resolutions": ["1k", "2k"],
         "cost_1k": 0.040,
         "cost_2k": 0.080,
@@ -182,8 +217,9 @@ AVAILABLE_IMAGE_MODELS = {
         "supports_search_grounding": False,
     },
     "imagen-4.0-fast-generate-001": {
-        "description": "Imagen 4 Fast — ultra-fast budget image gen ($0.02/img)",
+        "description": "DEPRECATED (404 on Gemini v1beta) - use gemini-2.5-flash-image",
         "family": "imagen",
+        "deprecated": True,
         "resolutions": ["1k"],
         "cost_1k": 0.020,
         "cost_2k": None,
@@ -203,7 +239,7 @@ class VisualConfig:
     profile: str = "balanced"  # max, balanced, fast, budget, custom
     google_api_key: Optional[str] = None
     vlm_model: str = "gemini-2.5-pro"
-    image_model: str = "gemini-3-pro-image-preview"
+    image_model: str = "gemini-nano-banana-3"
     image_resolution: str = "2k"
     max_iterations: int = 3
     reference_store: str = "qdrant"
@@ -303,8 +339,19 @@ def get_visual_config() -> VisualConfig:
         except (json.JSONDecodeError, IOError):
             pass
 
+    # Rotated key file beats the (stale) agent-core config; env still wins below.
+    secrets_key = Path.home() / ".secrets" / "gemini_api_key"
+    if secrets_key.exists():
+        key = secrets_key.read_text().strip()
+        if key:
+            config.google_api_key = key
+
     # Environment overrides
-    env_key = os.environ.get("GOOGLE_API_KEY") or os.environ.get("GOOGLE_GENAI_API_KEY")
+    env_key = (
+        os.environ.get("GEMINI_API_KEY")
+        or os.environ.get("GOOGLE_API_KEY")
+        or os.environ.get("GOOGLE_GENAI_API_KEY")
+    )
     if env_key:
         config.google_api_key = env_key
 
