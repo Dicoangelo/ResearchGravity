@@ -28,14 +28,17 @@ log = logging.getLogger("coherence.routes")
 router = APIRouter(prefix="/api/v2/coherence", tags=["coherence"])
 
 _pool: Optional[asyncpg.Pool] = None
+_pool_loop: Optional[asyncio.AbstractEventLoop] = None
 
 
 async def _get_pool() -> asyncpg.Pool:
-    global _pool
-    if _pool is None:
+    global _pool, _pool_loop
+    current_loop = asyncio.get_running_loop()
+    if _pool is None or getattr(_pool, "_closed", False) or _pool_loop is not current_loop:
         _pool = await asyncpg.create_pool(
             cfg.PG_DSN, min_size=1, max_size=5, command_timeout=60
         )
+        _pool_loop = current_loop
     return _pool
 
 
@@ -865,3 +868,200 @@ async def list_breakthroughs(
         ],
         "total": len(rows),
     }
+
+
+# -- UCW Knowledge Graph & Coherence Arcs (Tier-1 isolated) ----------------
+
+_EXCLUDED_EMPLOYER_TERMS = ("ezra", "adecco", "lhh", "helloezra")
+_EXCLUDED_EMPLOYER_REGEX = r"(ezra|adecco|lhh|helloezra)"
+
+
+def _contains_excluded_term(value: Optional[str]) -> bool:
+    """Return True if text contains any excluded employer-confidential term."""
+    if not value:
+        return False
+    lowered = value.lower()
+    return any(term in lowered for term in _EXCLUDED_EMPLOYER_TERMS)
+
+
+@router.get("/knowledge-graph")
+async def coherence_knowledge_graph(
+    limit: int = Query(32, ge=1, le=200),
+    edge_limit: int = Query(90, ge=1, le=500),
+):
+    """Return top UCW knowledge graph entities by degree and strongest edges between them."""
+    empty_response = {
+        "totals": {"entities": 0, "edges": 0, "by_type": {}},
+        "nodes": [],
+        "edges": [],
+    }
+    try:
+        pool = await _get_pool()
+        async with pool.acquire() as conn:
+            type_rows = await conn.fetch(
+                """
+                SELECT entity_type, COUNT(*) AS cnt
+                FROM cognitive_entities
+                WHERE LOWER(name) !~ $1
+                GROUP BY entity_type
+                ORDER BY cnt DESC
+                """,
+                _EXCLUDED_EMPLOYER_REGEX,
+            )
+            by_type = {r["entity_type"]: int(r["cnt"]) for r in type_rows}
+            total_entities = sum(by_type.values())
+
+            total_edges = await conn.fetchval(
+                """
+                SELECT COUNT(*)
+                FROM cognitive_edges ed
+                JOIN cognitive_entities s ON s.entity_id = ed.source_entity
+                JOIN cognitive_entities t ON t.entity_id = ed.target_entity
+                WHERE LOWER(s.name) !~ $1
+                  AND LOWER(t.name) !~ $1
+                """,
+                _EXCLUDED_EMPLOYER_REGEX,
+            )
+
+            node_rows = await conn.fetch(
+                """
+                WITH safe_entities AS (
+                    SELECT entity_id, name, entity_type, mention_count
+                    FROM cognitive_entities
+                    WHERE LOWER(name) !~ $1
+                ),
+                degrees AS (
+                    SELECT entity_id, COUNT(*) AS degree
+                    FROM (
+                        SELECT ed.source_entity AS entity_id
+                        FROM cognitive_edges ed
+                        JOIN safe_entities s ON s.entity_id = ed.source_entity
+                        JOIN safe_entities t ON t.entity_id = ed.target_entity
+                        UNION ALL
+                        SELECT ed.target_entity AS entity_id
+                        FROM cognitive_edges ed
+                        JOIN safe_entities s ON s.entity_id = ed.source_entity
+                        JOIN safe_entities t ON t.entity_id = ed.target_entity
+                    ) incident
+                    GROUP BY entity_id
+                )
+                SELECT se.entity_id, se.name, se.entity_type,
+                       COALESCE(d.degree, 0) AS degree
+                FROM safe_entities se
+                LEFT JOIN degrees d ON d.entity_id = se.entity_id
+                ORDER BY degree DESC, se.mention_count DESC, se.name ASC
+                LIMIT $2
+                """,
+                _EXCLUDED_EMPLOYER_REGEX,
+                limit,
+            )
+
+            nodes = [
+                {
+                    "id": r["entity_id"],
+                    "name": r["name"],
+                    "type": r["entity_type"],
+                    "degree": int(r["degree"] or 0),
+                }
+                for r in node_rows
+                if not _contains_excluded_term(r["name"])
+            ]
+            node_ids = [n["id"] for n in nodes]
+
+            edges = []
+            if node_ids:
+                edge_rows = await conn.fetch(
+                    """
+                    SELECT source_entity, target_entity, relation_type, weight
+                    FROM cognitive_edges
+                    WHERE source_entity = ANY($1::text[])
+                      AND target_entity = ANY($1::text[])
+                    ORDER BY weight DESC, evidence_count DESC
+                    LIMIT $2
+                    """,
+                    node_ids,
+                    edge_limit,
+                )
+                edges = [
+                    {
+                        "source": r["source_entity"],
+                        "target": r["target_entity"],
+                        "relation": r["relation_type"],
+                        "weight": float(r["weight"] or 1.0),
+                    }
+                    for r in edge_rows
+                ]
+
+        return {
+            "totals": {
+                "entities": total_entities,
+                "edges": int(total_edges or 0),
+                "by_type": by_type,
+            },
+            "nodes": nodes,
+            "edges": edges,
+        }
+    except Exception as exc:
+        log.warning("Knowledge graph query degraded (PostgreSQL unavailable): %s", exc)
+        return {**empty_response, "degraded": True}
+
+
+@router.get("/arcs")
+async def coherence_arcs_list(
+    limit: int = Query(20, ge=1, le=100),
+):
+    """List cross-platform coherence arcs with employer-confidential titles excluded."""
+    empty_response = {"total": 0, "active": 0, "arcs": []}
+    try:
+        pool = await _get_pool()
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(
+                """
+                SELECT arc_id, title, status, moment_count, platforms, key_entities
+                FROM coherence_arcs
+                WHERE LOWER(COALESCE(title, '')) !~ $1
+                ORDER BY (status = 'active') DESC, moment_count DESC, last_activity_ns DESC
+                LIMIT $2
+                """,
+                _EXCLUDED_EMPLOYER_REGEX,
+                limit,
+            )
+
+            counts = await conn.fetchrow(
+                """
+                SELECT
+                    COUNT(*) AS total,
+                    COUNT(*) FILTER (WHERE status = 'active') AS active
+                FROM coherence_arcs
+                WHERE LOWER(COALESCE(title, '')) !~ $1
+                """,
+                _EXCLUDED_EMPLOYER_REGEX,
+            )
+
+        arcs = []
+        for r in rows:
+            title = r["title"] or ""
+            raw_topics = list(r["key_entities"] or [])
+            if _contains_excluded_term(title) or any(
+                _contains_excluded_term(t) for t in raw_topics
+            ):
+                continue
+            arcs.append(
+                {
+                    "arc_id": r["arc_id"],
+                    "title": title,
+                    "status": r["status"] or "dormant",
+                    "moment_count": int(r["moment_count"] or 0),
+                    "platforms": list(r["platforms"] or []),
+                    "topics": raw_topics,
+                }
+            )
+
+        return {
+            "total": int((counts["total"] if counts else len(arcs)) or 0),
+            "active": int((counts["active"] if counts else 0) or 0),
+            "arcs": arcs,
+        }
+    except Exception as exc:
+        log.warning("Coherence arcs query degraded (PostgreSQL unavailable): %s", exc)
+        return {**empty_response, "degraded": True}
