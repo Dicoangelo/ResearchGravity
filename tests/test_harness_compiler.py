@@ -1834,6 +1834,7 @@ class TestAntigravityConvergence:
                             "env": {"XAI_API_KEY": "secret-test-value-999", "PASS": "${PASS}"},
                         },
                         "higgsfield": {"type": "http", "url": "https://mcp.higgsfield.ai/mcp"},
+                        "MCP_DOCKER": {"command": "docker", "args": ["mcp", "gateway", "run"]},
                         "gong": {"type": "stdio", "command": "python3", "args": ["gong.py"]},
                         "legacy-sse": {"type": "sse", "url": "https://example.com/sse"},
                         "broken-local": {"command": "python3", "args": ["/nonexistent/server.py"]},

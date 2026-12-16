@@ -85,6 +85,9 @@ META_VENGINE_SECTION_PREFIXES: tuple[str, ...] = (
     "Learned Patterns",
 )
 
+# Local daemon-dependent MCP gateways excluded from Antigravity convergence by default.
+EXCLUDED_MCP_SERVERS = frozenset({"mcp_docker"})
+
 # Employer-scoped MCP servers already managed by `ezra-workspace`.
 EZRA_MCP_SERVERS = frozenset(
     {
@@ -653,6 +656,14 @@ def _convert_mcp_servers(
         if not isinstance(cfg, dict):
             continue
         low = name.lower()
+        if low in EXCLUDED_MCP_SERVERS:
+            skipped.append(
+                {
+                    "item": f"mcp:{name}",
+                    "reason": "Excluded local daemon gateway (Docker Desktop not required by Antigravity)",
+                }
+            )
+            continue
         if low in EZRA_MCP_SERVERS or "ezra" in low or "adecco" in low:
             skipped.append(
                 {"item": f"mcp:{name}", "reason": "EZRA/Adecco server already managed in ezra-workspace"}
