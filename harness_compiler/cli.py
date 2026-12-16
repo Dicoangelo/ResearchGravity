@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 from typing import Sequence
 
+from .agy_exporter import DEFAULT_PLUGIN_NAME, export_antigravity_plugin
 from .backfill import DEFAULT_AUDIT_JSON, backfill_top100
 from .meta_loop import compile_harness
 from .models import to_dict
@@ -281,6 +282,43 @@ def _cmd_backfill_top100(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_export_agy(args: argparse.Namespace) -> int:
+    out_home = Path(args.out_home) if args.out_home else COMPILER_HOME
+    plugins_root = Path(args.plugins_root) if args.plugins_root else None
+    kwargs: dict[str, object] = {
+        "plugin_name": args.plugin_name,
+        "out_home": out_home,
+        "include_commands": not args.no_commands,
+        "include_agents": not args.no_agents,
+        "include_mcps": not args.no_mcps,
+        "force": args.force,
+    }
+    if plugins_root is not None:
+        kwargs["plugins_root"] = plugins_root
+
+    report = export_antigravity_plugin(**kwargs)  # type: ignore[arg-type]
+    if args.json:
+        _emit_json(to_dict(report))
+        return 0
+
+    all_ok = all(bool(c.get("passed")) for c in report.validation_checks)
+    print(f"Antigravity Substrate Convergence ({'PASS' if all_ok else 'CHECK'})")
+    print(f"  Plugin          : {_clean_line(report.plugin_name)} -> {_clean_line(report.plugin_dir)}")
+    print(
+        f"  Source run      : {_clean_line(report.source_run_id)} / "
+        f"{_clean_line(report.source_replay_id)} ({report.replay_verdict})"
+    )
+    print(
+        f"  Rules           : {len(report.rules_written)} | "
+        f"Skills: {len(report.skills_converged)} | "
+        f"Commands: {len(report.commands_converged)} | "
+        f"Agents: {len(report.agents_converged)} | "
+        f"MCPs: {len(report.mcps_converged)}"
+    )
+    print(f"  Skipped items   : {len(report.skipped)} | Manifest: {_clean_line(report.manifest_path)}")
+    return 0 if all_ok else 1
+
+
 def _cmd_status(args: argparse.Namespace) -> int:
     compiler_db = Path(args.compiler_db) if args.compiler_db else COMPILER_DB
     store = CompilerStore(compiler_db)
@@ -386,6 +424,24 @@ def build_parser() -> argparse.ArgumentParser:
     p_backfill.add_argument("--no-fetch", action="store_true", help="Skip live arXiv API metadata fetch.")
     p_backfill.add_argument("--json", action="store_true", help="Emit JSON summary.")
     p_backfill.set_defaults(func=_cmd_backfill_top100)
+
+    p_export = sub.add_parser(
+        "export-agy",
+        help="Converge verified PROMOTE compiler substrate into an Antigravity plugin.",
+    )
+    p_export.add_argument(
+        "--plugin-name",
+        default=DEFAULT_PLUGIN_NAME,
+        help=f"Target Antigravity plugin directory name (default: {DEFAULT_PLUGIN_NAME}).",
+    )
+    p_export.add_argument("--out-home", help="Compiler home directory containing latest_receipt.json.")
+    p_export.add_argument("--plugins-root", help="Override ~/.gemini/config/plugins root.")
+    p_export.add_argument("--no-commands", action="store_true", help="Skip migrating ~/.claude/commands/*.md.")
+    p_export.add_argument("--no-agents", action="store_true", help="Skip migrating ~/.claude/agents/*.md.")
+    p_export.add_argument("--no-mcps", action="store_true", help="Skip migrating personal ~/.claude.json MCPs.")
+    p_export.add_argument("--force", action="store_true", help="Bypass PROMOTE verdict guard.")
+    p_export.add_argument("--json", action="store_true", help="Emit ConvergenceReport JSON.")
+    p_export.set_defaults(func=_cmd_export_agy)
 
     p_status = sub.add_parser("status", help="List recent compile runs stored in CompilerStore.")
     p_status.add_argument("--limit", type=int, default=10, help="Maximum recent runs to display.")

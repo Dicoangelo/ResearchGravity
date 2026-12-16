@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from .agy_exporter import ConvergenceReport, export_antigravity_plugin
 from .backfill import DEFAULT_AUDIT_JSON, backfill_top100, fetch_arxiv_metadata
 from .models import (
     CompileRunReceipt,
@@ -36,6 +37,7 @@ __all__ = [
     "COMPILER_HOME",
     "CompilerStore",
     "CompileRunReceipt",
+    "ConvergenceReport",
     "DEFAULT_AUDIT_JSON",
     "EvalTask",
     "FileRotSummary",
@@ -50,6 +52,7 @@ __all__ = [
     "__version__",
     "backfill_top100",
     "estimate_tokens",
+    "export_antigravity_plugin",
     "fetch_arxiv_metadata",
     "is_ezra_path",
     "open_antigravity_ro",

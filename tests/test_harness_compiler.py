@@ -1732,3 +1732,216 @@ class TestCliSmoke:
         status_payload = json.loads(status_proc.stdout)
         assert status_payload["run_count"] == 1
         assert status_payload["runs"][0]["run_id"] == payload["run_id"]
+
+
+class TestAntigravityConvergence:
+    """Phase 3 tests: substrate-backed convergence into an Antigravity plugin."""
+
+    def _seed_substrate(self, tmp_path: Path, verdict: str = "PROMOTE") -> dict[str, Path]:
+        out_home = tmp_path / "compiler_home"
+        out_home.mkdir()
+        (out_home / "latest_receipt.json").write_text(
+            json.dumps({"run_id": "run-test-agy-001"}), encoding="utf-8"
+        )
+        (out_home / "latest_shadow_replay.json").write_text(
+            json.dumps(
+                {
+                    "run_id": "replay-test-agy-001",
+                    "verdict": verdict,
+                    "token_reduction_pct": 21.76,
+                    "avg_grounded_recall": 1.0,
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        claude_home = tmp_path / "claude_home"
+        (claude_home / "rules").mkdir(parents=True)
+        (claude_home / "skills" / "custom-audit" / "scripts").mkdir(parents=True)
+        (claude_home / "skills" / "already-installed").mkdir(parents=True)
+        (claude_home / "skills" / "ezra-secret").mkdir(parents=True)
+        (claude_home / "commands").mkdir(parents=True)
+        (claude_home / "agents").mkdir(parents=True)
+
+        (claude_home / "CLAUDE.md").write_text(
+            "# CLAUDE.md\n\nThis file provides guidance to Claude Code.\n\n"
+            "## Core Principles\n"
+            "- Sovereignty by design \u2014 all data stays local.\n\n"
+            "## Company Copilot first\n"
+            "For EZRA tasks use helloezra.com and Dico-Angelo_TAG.\n",
+            encoding="utf-8",
+        )
+        (claude_home / "rules" / "gotchas.md").write_text(
+            "# Gotchas\n\n## SQLite\nUse upsert instead of INSERT OR REPLACE.\n\n"
+            "## Skills\nClaude Code only section.\n",
+            encoding="utf-8",
+        )
+        (claude_home / "rules" / "browser-lanes.md").write_text(
+            "# Browser lanes\nUse mcp__claude-in-chrome__foo.\n\n"
+            "## Gotcha: DevTools\nRun cdp-unlock to clear profile lock.\n",
+            encoding="utf-8",
+        )
+        (claude_home / "skills" / "custom-audit" / "SKILL.md").write_text(
+            "# Custom Audit\n\nAudit personal repository architecture cleanly.\nRun on $ARGUMENTS.\n",
+            encoding="utf-8",
+        )
+        (claude_home / "skills" / "custom-audit" / "scripts" / "check.sh").write_text(
+            "#!/bin/sh\necho ok\n", encoding="utf-8"
+        )
+        (claude_home / "skills" / "already-installed" / "SKILL.md").write_text(
+            "---\nname: already-installed\ndescription: Existing skill.\n---\nBody\n",
+            encoding="utf-8",
+        )
+        (claude_home / "skills" / "ezra-secret" / "SKILL.md").write_text(
+            "---\nname: ezra-secret\ndescription: Employer skill.\n---\nBody\n",
+            encoding="utf-8",
+        )
+        (claude_home / "skills" / "ECC-VENDORED.md").write_text("# Vendored note\n", encoding="utf-8")
+        (claude_home / "skills" / "flow-shield.md").write_text(
+            "---\nname: flow-shield\ndescription: Protect focus states\n---\nKeep focus.\n",
+            encoding="utf-8",
+        )
+        (claude_home / "commands" / "deep-research.md").write_text(
+            "Run deep local research on $ARGUMENTS with $1.\n", encoding="utf-8"
+        )
+        (claude_home / "commands" / "ezra-sync.md").write_text(
+            "Employer sync command.\n", encoding="utf-8"
+        )
+        (claude_home / "agents" / "research.md").write_text(
+            "---\nname: research\ndescription: Custom researcher\ntools: Read, Bash, WebSearch, CustomTool\nmodel: opus\n---\n"
+            "Research carefully.\n",
+            encoding="utf-8",
+        )
+
+        # Fake existing Antigravity skill root + local MCP script
+        existing_skills = tmp_path / "existing_skills"
+        (existing_skills / "already-installed").mkdir(parents=True)
+        (existing_skills / "already-installed" / "SKILL.md").write_text(
+            "---\nname: already-installed\ndescription: Installed.\n---\n", encoding="utf-8"
+        )
+        live_script = tmp_path / "grok_server.py"
+        live_script.write_text("print('ok')\n", encoding="utf-8")
+
+        claude_json = tmp_path / "claude.json"
+        claude_json.write_text(
+            json.dumps(
+                {
+                    "mcpServers": {
+                        "grok-imagine": {
+                            "type": "stdio",
+                            "command": "python3",
+                            "args": [str(live_script)],
+                            "env": {"XAI_API_KEY": "secret-test-value-999", "PASS": "${PASS}"},
+                        },
+                        "higgsfield": {"type": "http", "url": "https://mcp.higgsfield.ai/mcp"},
+                        "gong": {"type": "stdio", "command": "python3", "args": ["gong.py"]},
+                        "legacy-sse": {"type": "sse", "url": "https://example.com/sse"},
+                        "broken-local": {"command": "python3", "args": ["/nonexistent/server.py"]},
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        return {
+            "out_home": out_home,
+            "claude_home": claude_home,
+            "claude_json": claude_json,
+            "plugins_root": tmp_path / "plugins",
+            "existing_skills": existing_skills,
+            "agy_mcp_config": tmp_path / "agy_mcp.json",
+        }
+
+    def test_refuses_export_when_not_promote(self, tmp_path: Path) -> None:
+        from harness_compiler.agy_exporter import export_antigravity_plugin
+
+        env = self._seed_substrate(tmp_path, verdict="HOLD")
+        with pytest.raises(ValueError, match="Verify-Before-Commit gate refused"):
+            export_antigravity_plugin(
+                out_home=env["out_home"],
+                plugins_root=env["plugins_root"],
+                claude_home=env["claude_home"],
+                claude_json=env["claude_json"],
+                agy_mcp_config=env["agy_mcp_config"],
+                extra_skill_roots=[env["existing_skills"]],
+            )
+
+    def test_converges_full_plugin_cleanly_and_idempotently(self, tmp_path: Path) -> None:
+        from harness_compiler.agy_exporter import export_antigravity_plugin
+
+        env = self._seed_substrate(tmp_path, verdict="PROMOTE")
+        report = export_antigravity_plugin(
+            plugin_name="sovereign-harness",
+            out_home=env["out_home"],
+            plugins_root=env["plugins_root"],
+            claude_home=env["claude_home"],
+            claude_json=env["claude_json"],
+            agy_mcp_config=env["agy_mcp_config"],
+            extra_skill_roots=[env["existing_skills"]],
+        )
+        pdir = Path(report.plugin_dir)
+        assert all(c["passed"] for c in report.validation_checks)
+        assert "harness-compiler" in report.skills_converged
+        assert "custom-audit" in report.skills_converged
+        assert "flow-shield" in report.skills_converged
+        assert "already-installed" not in report.skills_converged
+        assert "ezra-secret" not in report.skills_converged
+        assert report.commands_converged == ["deep-research"]
+        assert report.agents_converged == ["claude-research"]
+        assert report.mcps_converged == ["grok-imagine", "higgsfield"]
+
+        # Verify rules stripped EZRA, Claude-only sections, and em dashes
+        agents_rule = (pdir / "rules" / "AGENTS.md").read_text(encoding="utf-8")
+        assert "helloezra.com" not in agents_rule
+        assert "Company Copilot first" not in agents_rule
+        assert "Claude Code only section" not in agents_rule
+        assert EM_DASH not in agents_rule
+        assert (pdir / "rules" / "browser-devtools-gotcha.md").exists()
+
+        # Verify skill script copied and placeholders rewritten
+        assert (pdir / "skills" / "custom-audit" / "scripts" / "check.sh").exists()
+        cmd_md = (pdir / "skills" / "deep-research" / "SKILL.md").read_text(encoding="utf-8")
+        assert "$ARGUMENTS" not in cmd_md
+        assert "$1" not in cmd_md
+
+        # Verify agent tool mapping + dropped unknown tool tracked
+        agent_md = (pdir / "agents" / "claude-research.md").read_text(encoding="utf-8")
+        assert "subagent: true" in agent_md
+        assert "mainAgent: false" in agent_md
+        assert "read_file, run_command, manage_task, search_web" in agent_md
+        assert "model:" not in agent_md
+        assert report.dropped_agent_tools == [{"agent": "claude-research", "dropped_tools": ["CustomTool"]}]
+
+        # Verify MCP schema stripped disallowed keys and secrets did not leak into manifest
+        mcp_cfg = json.loads((pdir / "mcp_config.json").read_text(encoding="utf-8"))
+        assert "type" not in mcp_cfg["mcpServers"]["grok-imagine"]
+        assert "PASS" not in mcp_cfg["mcpServers"]["grok-imagine"]["env"]
+        assert mcp_cfg["mcpServers"]["grok-imagine"]["env"]["XAI_API_KEY"] == "secret-test-value-999"
+        manifest_text = Path(report.manifest_path).read_text(encoding="utf-8")
+        assert "secret-test-value-999" not in manifest_text
+
+        # Idempotent second run produces identical counts
+        report2 = export_antigravity_plugin(
+            plugin_name="sovereign-harness",
+            out_home=env["out_home"],
+            plugins_root=env["plugins_root"],
+            claude_home=env["claude_home"],
+            claude_json=env["claude_json"],
+            agy_mcp_config=env["agy_mcp_config"],
+            extra_skill_roots=[env["existing_skills"]],
+        )
+        assert report2.skills_converged == report.skills_converged
+        assert report2.mcps_converged == report.mcps_converged
+
+    def test_cli_export_agy_help(self) -> None:
+        proc = subprocess.run(
+            [sys.executable, "-m", "harness_compiler", "export-agy", "--help"],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert proc.returncode == 0, proc.stderr
+        assert "--plugin-name" in proc.stdout
+        assert "--force" in proc.stdout
+
