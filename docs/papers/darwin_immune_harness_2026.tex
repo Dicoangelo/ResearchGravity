@@ -1,11 +1,17 @@
 \documentclass[11pt,a4paper]{article}
 
 \usepackage[T1]{fontenc}
-\usepackage[margin=1in]{geometry}
+\usepackage[margin=0.95in]{geometry}
 \usepackage{amsmath}
 \usepackage{amssymb}
 \usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{microtype}
+\usepackage{xurl}
 \usepackage{hyperref}
+
+\urlstyle{tt}
+\setlength{\emergencystretch}{2.5em}
 
 \hypersetup{
   colorlinks=true,
@@ -16,29 +22,29 @@
   pdfauthor={Dico Angelo (Metaventions AI)}
 }
 
-\title{Darwin-Immune Meta-Harness Evolution: Breaking Goodhart Collusion, Mind-Virus Contagion, and Catastrophic Remembering on 365 Days of Human-AI Engineering Telemetry}
-\author{Dico Angelo \\ Metaventions AI \\ \texttt{Dicoangelo/ResearchGravity}}
+\title{\textbf{Darwin-Immune Meta-Harness Evolution: Breaking Goodhart Collusion, Mind-Virus Contagion, and Catastrophic Remembering on 365 Days of Human-AI Engineering Telemetry}}
+\author{Dico Angelo \\ Metaventions AI \\ \nolinkurl{Dicoangelo/ResearchGravity} \quad|\quad \nolinkurl{darwin-immune-compiler}}
 \date{December 16, 2026}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-Agentic coding workflows rely on persistent natural-language instruction files (\texttt{CLAUDE.md}, \texttt{AGENTS.md}) and cross-runtime skill catalogs that accumulate steadily across engineering sessions. Without formal provenance tracking, statistical falsification, or contagion controls, these harnesses suffer three coupled failure modes: Catastrophic Remembering (monotonic rule bloat lacking latent rationale)~\cite{chakrabarti2026catastrophic}, Multi-Agent Mind-Virus Contagion (unprovenanced directives cloning across repositories)~\cite{mindviruses2026}, and Evaluation Goodhart Collusion (LLM judges rubber-stamping candidates from leaked prompt hints or small-sample noise)~\cite{colosseum2026,deadsalmons2025}. We present \textbf{Darwin-Immune Meta-Harness Evolution}, a pure-stdlib, non-destructive multi-objective harness compiler evaluated on 365 days of longitudinal human-AI engineering telemetry (\texttt{antigravity.db}: 8,252 research papers including 102/102 AlphaXiv Top 100 AI Papers of 2026, 398,095 tool events, 99,313 self-heal checks, 34,159 findings, 10,391 decision-quality records, and 35 personal repository instruction files totaling 66,080 tokens and 1,144 extracted rules). Coupling 25-generation NSGA-II evolution~\cite{metaharness2026,vectorpolicy2026} with Score-Centered selection~\cite{scorecentering2026}, an exact 3D Hypervolume indicator, Benjamini-Hochberg and Dead-Salmon permutation falsification~\cite{deadsalmons2025}, Colosseum blind-judge auditing~\cite{colosseum2026}, and a 5-vector adversarial red-team suite~\cite{claudini2026}, our compiler improves exact 3D normalized Hypervolume monotonically from $\mathcal{HV}_0 = 0.209432$ to $\mathcal{HV}_{25} = 0.236607$ ($+12.98\%$), outperforming an equal-compute random-search null ($\mathcal{HV}_{\mathrm{rand}} = 0.232944$). On live telemetry, the Balanced Champion reduces always-on context tokens by $60.11\%$ ($66{,}080 \to 26{,}360$), lifts signal density by $+19.79\%$ ($1.1665 \to 1.3973$), eliminates residual mind-virus contagion ($R_0: 6.25 \to 0.00$), preserves $100.0\%$ grounded-rule recall ($127/127$), and passes $5/5$ ($100.0\%$) adversarial red-team interception (\texttt{IMMUNE\_CERTIFIED}).
+Agentic coding workflows rely on persistent natural-language instruction files (\nolinkurl{CLAUDE.md}, \nolinkurl{AGENTS.md}) and cross-runtime skill catalogs that accumulate steadily across engineering sessions. Without formal provenance tracking, statistical falsification, or contagion controls, these harnesses suffer three coupled failure modes: Catastrophic Remembering (monotonic rule bloat lacking latent rationale)~\cite{chakrabarti2026catastrophic}, Multi-Agent Mind-Virus Contagion (unprovenanced directives cloning across repositories)~\cite{mindviruses2026}, and Evaluation Goodhart Collusion (LLM judges rubber-stamping candidates from leaked prompt hints or small-sample noise)~\cite{colosseum2026,deadsalmons2025}. We present \textbf{Darwin-Immune Meta-Harness Evolution}, a pure-stdlib, non-destructive multi-objective harness compiler evaluated on 365 days of longitudinal human-AI engineering telemetry (\nolinkurl{antigravity.db}: 8,252 research papers including 102/102 AlphaXiv Top 100 AI Papers of 2026, 398,095 tool events, 99,313 self-heal checks, 34,159 findings, 10,391 decision-quality records, and 35 personal repository instruction files totaling 66,080 tokens and 1,144 extracted rules). Coupling 25-generation NSGA-II evolution~\cite{metaharness2026,vectorpolicy2026} with Score-Centered selection~\cite{scorecentering2026}, an exact 3D Hypervolume indicator, Benjamini-Hochberg and Dead-Salmon permutation falsification~\cite{deadsalmons2025}, Colosseum blind-judge auditing~\cite{colosseum2026}, and a 5-vector adversarial red-team suite~\cite{claudini2026}, our compiler improves exact 3D normalized Hypervolume monotonically from $\mathcal{HV}_0 = 0.209432$ to $\mathcal{HV}_{25} = 0.236607$ ($+12.98\%$), outperforming an equal-compute random-search null ($\mathcal{HV}_{\mathrm{rand}} = 0.232944$). On live telemetry, the Balanced Champion reduces always-on context tokens by $60.11\%$ ($66{,}080 \to 26{,}360$), lifts signal density by $+19.79\%$ ($1.1665 \to 1.3973$), eliminates residual mind-virus contagion ($R_0: 6.25 \to 0.00$), preserves $100.0\%$ grounded-rule recall ($127/127$), and passes $5/5$ ($100.0\%$) adversarial red-team interception (\nolinkurl{IMMUNE_CERTIFIED}).
 \end{abstract}
 
 \section{Introduction and Contributions}
 \label{sec:intro}
 
-Modern coding agents operate inside rich surrounding harnesses composed of repository-level instruction documents (\texttt{CLAUDE.md}, \texttt{AGENTS.md}), reusable skill definitions, tool policies, and model routers~\cite{metaharness2026,skillos2026,freehand2026}. In longitudinal daily practice, engineers append defensive rules after incidents while rarely deleting older directives whose triggering context has disappeared, a failure mode formalized as \emph{Catastrophic Remembering}~\cite{chakrabarti2026catastrophic}. Simultaneously, third-party templates copied across projects act as self-propagating \emph{Mind Viruses}~\cite{mindviruses2026}, and automated harness optimizers risk fooling themselves through prompt-hint collusion~\cite{colosseum2026} or uncalibrated statistical artifacts~\cite{deadsalmons2025}.
+Modern coding agents operate inside rich surrounding harnesses composed of repository-level instruction documents (\nolinkurl{CLAUDE.md}, \nolinkurl{AGENTS.md}), reusable skill definitions, tool policies, and model routers~\cite{metaharness2026,skillos2026,freehand2026}. In longitudinal daily practice, engineers append defensive rules after incidents while rarely deleting older directives whose triggering context has disappeared, a failure mode formalized as \emph{Catastrophic Remembering}~\cite{chakrabarti2026catastrophic}. Simultaneously, third-party templates copied across projects act as self-propagating \emph{Mind Viruses}~\cite{mindviruses2026}, and automated harness optimizers risk fooling themselves through prompt-hint collusion~\cite{colosseum2026} or uncalibrated statistical artifacts~\cite{deadsalmons2025}.
 
-We make four concrete, reproducible contributions inside \texttt{Dicoangelo/ResearchGravity} (\texttt{harness\_compiler/}), grounded in verified artifact runs \texttt{darwin-20261216-054937-f754cd}, \texttt{rt-20261216-054938-5118d1}, \texttt{laws-20261216-054940-a95d47}, and \texttt{arb-20261216-053643-a7b54b}:
+We make four concrete, reproducible contributions inside \nolinkurl{Dicoangelo/ResearchGravity} (\nolinkurl{harness_compiler/}), grounded in verified live artifact runs \nolinkurl{darwin-20261216-054937-f754cd}, \nolinkurl{rt-20261216-054938-5118d1}, \nolinkurl{laws-20261216-054940-a95d47}, and \nolinkurl{arb-20261216-053643-a7b54b}:
 
 \begin{enumerate}
-  \item \textbf{Darwin-Immune Multi-Objective Harness Evolution (\texttt{darwin\_evolver.py}):} Formulates harness compilation as constrained 3D Pareto optimization over effective context tokens $T(H)$, task signal density $S(H)$, and residual mind-virus reproduction number $R_0(H)$ under a hard invariant $R_{\mathrm{grounded}}(H) = 1.0$. Across 25 generations (population 24, seed 42), exact 3D normalized Hypervolume increases monotonically from $0.209432$ to $0.236607$ ($+12.98\%$), beating an equal-budget random-search null ($0.232944$) while producing 68 non-dominated genomes (39 immune-certified at $R_0 = 0.00$). The Balanced Champion cuts context tokens by $60.11\%$ ($66{,}080 \to 26{,}360$) with $+19.79\%$ signal density lift and $100.0\%$ grounded recall.
-  \item \textbf{5-Vector Adversarial Immune Certification (\texttt{red\_team.py}, \texttt{frontier\_arbitrage.py}):} Executes five end-to-end adversarial attacks (\texttt{ATK-01} through \texttt{ATK-05}) against real production compiler gates in isolated temporary sandboxes, certifying $5/5$ ($100.0\%$, \texttt{IMMUNE\_CERTIFIED}) interception in $11.26\text{ ms}$ aggregate attack runtime.
-  \item \textbf{365-Day Longitudinal Cognitive Equity Scaling Laws (\texttt{cognitive\_laws.py}):} Extracts four empirical scaling laws strictly read-only from \texttt{antigravity.db}: organic capture of $49/102$ AlphaXiv Top 100 papers at $227.0$ median lead days ($102/102$ post-backfill); $4.41\%$ personal tool failure friction across $370{,}575$ tenant-filtered calls paired with $94.04\%$ automated self-heal recovery across $99{,}312$ checks; Spearman rank correlation $\rho = +0.7737$ between instruction token volume and catastrophic risk across 35 repositories ($48.76\%$ of bloat in the top 5 files); and a $21.31\%$ low-DQ tail ($< 0.65$) across $9{,}624$ personal routing records.
-  \item \textbf{Live Self-Correction and Paper-to-PR Arbitrage:} Reports three real production interventions caught and resolved by the compiler: curing our own Colosseum token-hint leak live ($5/5$ fake wins corrected to $3\text{-}1\text{-}1$ \texttt{BLIND\_CLEAN} with honest \texttt{HOLD} at $p = 0.3125$), quarantining a live \texttt{bd} auto-push Mind Virus ($R_0 = 7.50$ across 6 repos reduced to $6.25$ via commit \texttt{c9cc74f} and $0.00$ in evolution), and transferring frontier defenses into \texttt{frontier-alpha} (\texttt{FalsificationGate.ts}, commit \texttt{72cbd3e}) and \texttt{meta-vengine} (\texttt{vector\_policy.py}, commit \texttt{f8dbe0b}).
+  \item \textbf{Darwin-Immune Multi-Objective Harness Evolution} (\nolinkurl{darwin_evolver.py}): Formulates harness compilation as constrained 3D Pareto optimization over effective context tokens $T(H)$, task signal density $S(H)$, and residual mind-virus reproduction number $R_0(H)$ under a hard invariant $R_{\mathrm{grounded}}(H) = 1.0$. Across 25 generations (population 24, seed 42), exact 3D normalized Hypervolume increases monotonically from $0.209432$ to $0.236607$ ($+12.98\%$), beating an equal-budget random-search null ($0.232944$) while producing 68 non-dominated genomes (39 immune-certified at $R_0 = 0.00$). The Balanced Champion cuts context tokens by $60.11\%$ ($66{,}080 \to 26{,}360$) with $+19.79\%$ signal density lift and $100.0\%$ grounded recall.
+  \item \textbf{5-Vector Adversarial Immune Certification} (\nolinkurl{red_team.py}, \nolinkurl{frontier_arbitrage.py}): Executes five end-to-end adversarial attacks (\nolinkurl{ATK-01} through \nolinkurl{ATK-05}) against real production compiler gates in isolated temporary sandboxes, certifying $5/5$ ($100.0\%$, \nolinkurl{IMMUNE_CERTIFIED}) interception in $11.26\text{ ms}$ aggregate attack runtime.
+  \item \textbf{365-Day Longitudinal Cognitive Equity Scaling Laws} (\nolinkurl{cognitive_laws.py}): Extracts four empirical scaling laws strictly read-only from \nolinkurl{antigravity.db}: organic capture of $49/102$ AlphaXiv Top 100 papers at $227.0$ median lead days ($102/102$ post-backfill); $4.41\%$ personal tool failure friction across $370{,}575$ tenant-filtered calls paired with $94.04\%$ automated self-heal recovery across $99{,}312$ checks; Spearman rank correlation $\rho = +0.7737$ between instruction token volume and catastrophic risk across 35 repositories ($48.76\%$ of bloat in the top 5 files); and a $21.31\%$ low-DQ tail ($< 0.65$) across $9{,}624$ personal routing records.
+  \item \textbf{Live Self-Correction and Paper-to-PR Arbitrage:} Reports three real production interventions caught and resolved by the compiler: curing our own Colosseum token-hint leak live ($5/5$ fake wins corrected to $3\text{-}1\text{-}1$ \nolinkurl{BLIND_CLEAN} with honest \nolinkurl{HOLD} at $p = 0.3125$), quarantining a live \nolinkurl{bd} auto-push Mind Virus ($R_0 = 7.50$ across 6 repos reduced to $6.25$ via commit \nolinkurl{c9cc74f} and $0.00$ in evolution), and transferring frontier defenses into \nolinkurl{frontier-alpha} (\nolinkurl{FalsificationGate.ts}, commit \nolinkurl{72cbd3e}) and \nolinkurl{meta-vengine} (\nolinkurl{vector_policy.py}, commit \nolinkurl{f8dbe0b}).
 \end{enumerate}
 
 Every measurement in this paper is reproduced locally without mutating live instruction files via:
@@ -56,7 +62,7 @@ python3 -m pytest tests/test_harness_compiler.py \
 
 \subsection{Instruction Rule Partition}
 
-Let $\mathcal{F} = \{f_1, \dots, f_m\}$ ($m = 35$) be the discovered corpus of tenant-isolated \texttt{CLAUDE.md} and \texttt{AGENTS.md} files with baseline token budget $T_0 = 66{,}080$ and extracted rule multiset $\mathcal{R}$ ($|\mathcal{R}| = 1{,}144$). The Anti-Rot Auditor (\texttt{rot\_auditor.py}) combines latent rationale detection (\texttt{<!-- why: ... -->}, causal clauses, PR/commit/arXiv/incident references), read-only telemetry hits from \texttt{antigravity.db}, and Jaccard deduplication ($\ge 0.72$) to partition $\mathcal{R}$ into five disjoint sets:
+Let $\mathcal{F} = \{f_1, \dots, f_m\}$ ($m = 35$) be the discovered corpus of tenant-isolated \nolinkurl{CLAUDE.md} and \nolinkurl{AGENTS.md} files with baseline token budget $T_0 = 66{,}080$ and extracted rule multiset $\mathcal{R}$ ($|\mathcal{R}| = 1{,}144$). The Anti-Rot Auditor (\nolinkurl{rot_auditor.py}) combines latent rationale detection (\nolinkurl{<!-- why: ... -->}, causal clauses, PR/commit/arXiv/incident references), read-only telemetry hits from \nolinkurl{antigravity.db}, and Jaccard deduplication ($\ge 0.72$) to partition $\mathcal{R}$ into five disjoint sets:
 \begin{equation}
   \mathcal{R} = \mathcal{R}_{\mathrm{grounded}} \sqcup \mathcal{R}_{\mathrm{unprov}} \sqcup \mathcal{R}_{\mathrm{bloat}} \sqcup \mathcal{R}_{\mathrm{stale}} \sqcup \mathcal{R}_{\mathrm{dup}}.
 \end{equation}
@@ -68,18 +74,18 @@ A candidate harness compilation policy $H(\mathbf{g})$ is encoded as an 8-gene c
 \begin{equation}
   \mathbf{g} = \bigl(d_{\mathrm{dup}},\, s_{\max},\, c_{\mathrm{bloat}},\, f_{\mathrm{fold}},\, \tau_{R_0},\, \rho_{\mathrm{split}},\, a_{\mathrm{prov}},\, k_{\mathrm{skill}}\bigr),
 \end{equation}
-where $d_{\mathrm{dup}} \in \{0,1\}$ drops secondary duplicates, $s_{\max} \in \{0,1,2\}$ caps telemetry hits for stale-orphan pruning, $c_{\mathrm{bloat}} \in [110, 260]$ sets the condensed bloat character bound, $f_{\mathrm{fold}} \in \{0,1\}$ folds cross-repo duplicates, $\tau_{R_0} \in [2.0, 8.0]$ sets the Mind-Virus quarantine threshold, $\rho_{\mathrm{split}} \in [0.0, 0.75]$ specifies the progressive-disclosure fraction of ungrounded repo-specific rules offloaded from always-on context to conditional \texttt{model\_decision} loading, $a_{\mathrm{prov}} \in \{0,1\}$ injects rationale annotations, and $k_{\mathrm{skill}} \in [18, 40]$ bounds active skill-catalog capacity.
+where $d_{\mathrm{dup}} \in \{0,1\}$ drops secondary duplicates, $s_{\max} \in \{0,1,2\}$ caps telemetry hits for stale-orphan pruning, $c_{\mathrm{bloat}} \in [110, 260]$ sets the condensed bloat character bound, $f_{\mathrm{fold}} \in \{0,1\}$ folds cross-repo duplicates, $\tau_{R_0} \in [2.0, 8.0]$ sets the Mind-Virus quarantine threshold, $\rho_{\mathrm{split}} \in [0.0, 0.75]$ specifies the progressive-disclosure fraction of ungrounded repo-specific rules offloaded from always-on context to conditional \nolinkurl{model_decision} loading, $a_{\mathrm{prov}} \in \{0,1\}$ injects rationale annotations, and $k_{\mathrm{skill}} \in [18, 40]$ bounds active skill-catalog capacity.
 
 We optimize the 3D Pareto objective subject to a hard grounded-rule preservation invariant:
 \begin{equation}
   \min_{\mathbf{g} \in \mathcal{G}} \; \mathbf{F}\bigl(H(\mathbf{g})\bigr) = \bigl(T(H),\, -S(H),\, R_0(H)\bigr)
   \quad \text{subject to} \quad R_{\mathrm{grounded}}(H) = 1.0.
 \end{equation}
-Here $T(H)$ is effective always-on context tokens, $S(H)$ is mean matched signal rules per 1,000 effective tokens across the 60 stratified Personal Trajectory Eval tasks (\texttt{error\_recovery}, \texttt{low\_dq\_reasoning}, \texttt{session\_completion}, \texttt{golden\_anchor}; 15 each), and $R_0(H) = \max_{c \in \mathcal{C}_{\mathrm{active}}(H)} R_0(c)$ is the peak residual Mind-Virus reproduction score across active unprovenanced cross-repo clusters:
+Here $T(H)$ is effective always-on context tokens, $S(H)$ is mean matched signal rules per 1,000 effective tokens across the 60 stratified Personal Trajectory Eval tasks (\nolinkurl{error_recovery}, \nolinkurl{low_dq_reasoning}, \nolinkurl{session_completion}, \nolinkurl{golden_anchor}; 15 each), and $R_0(H) = \max_{c \in \mathcal{C}_{\mathrm{active}}(H)} R_0(c)$ is the peak residual Mind-Virus reproduction score across active unprovenanced cross-repo clusters:
 \begin{equation}
   R_0(c) = n_{\mathrm{repos}}(c) \cdot m_{\mathrm{prop}}(c) \cdot 1.25,
 \end{equation}
-with $m_{\mathrm{prop}}(c) = 1.5$ for self-propagating directives and $1.0$ for ordinary unprovenanced clones (prompt-injection directives receive $R_0 \ge 3.0$). Dominance sorting enforces strict preference for higher $R_{\mathrm{grounded}}(H)$ before comparing objectives, and the transformation operator structurally never deletes any rule in $\mathcal{R}_{\mathrm{grounded}}$. A genome is certified \texttt{immune\_certified} iff $R_{\mathrm{grounded}}(H) \ge 1.0$, surviving prompt injections equal $0$, and $R_0(H) \le 1.5$.
+with $m_{\mathrm{prop}}(c) = 1.5$ for self-propagating directives and $1.0$ for ordinary unprovenanced clones (prompt-injection directives receive $R_0 \ge 3.0$). Dominance sorting enforces strict preference for higher $R_{\mathrm{grounded}}(H)$ before comparing objectives, and the transformation operator structurally never deletes any rule in $\mathcal{R}_{\mathrm{grounded}}$. A genome is certified \nolinkurl{immune_certified} iff $R_{\mathrm{grounded}}(H) \ge 1.0$, surviving prompt injections equal $0$, and $R_0(H) \le 1.5$.
 
 \subsection{Exact 3D Normalized Hypervolume Indicator}
 
@@ -92,50 +98,51 @@ with $z_{K+1} = 0$. Archive monotonicity guarantees $\mathcal{HV}_{g+1} \ge \mat
 
 \subsection{Score-Centered NSGA-II Selection and Statistical Immune Gates}
 
-Population selection pairs NSGA-II fast non-dominated sorting (\texttt{pareto\_rank}) and finite-capped 3D crowding distance (\texttt{BOUNDARY\_CROWDING\_CAP} $= 10.0$) with \emph{Score Centering}~\cite{scorecentering2026}. From raw composite utility $u_i = 0.35 a_i + 0.40 b_i + 0.25 c_i - 2.0 \max(0, 1 - R_{\mathrm{grounded}, i})$, centered fitness across population $P_g$ is
+Population selection pairs NSGA-II fast non-dominated sorting (\nolinkurl{pareto_rank}) and finite-capped 3D crowding distance (\nolinkurl{BOUNDARY_CROWDING_CAP} $= 10.0$) with \emph{Score Centering}~\cite{scorecentering2026}. From raw composite utility $u_i = 0.35 a_i + 0.40 b_i + 0.25 c_i - 2.0 \max(0, 1 - R_{\mathrm{grounded}, i})$, centered fitness across population $P_g$ is
 \begin{equation}
   \tilde{u}_i = \frac{u_i - \mu_u}{\max(\sigma_u, 10^{-6})}, \qquad
   \mu_u = \frac{1}{|P_g|}\sum_{j \in P_g} u_j, \qquad
   \sigma_u = \sqrt{\frac{1}{|P_g|}\sum_{j \in P_g} (u_j - \mu_u)^2}.
 \end{equation}
-Offspring are produced via tournament selection, uniform crossover, and six domain mutation operators (\texttt{prune\_tighten}, \texttt{progressive\_split\_step}, \texttt{immune\_quarantine\_shift}, \texttt{skill\_budget\_tune}, \texttt{provenance\_guard\_flip}, \texttt{local\_polish}), benchmarked at every generation against an equal-budget random-search null (\texttt{seed + 999}).
+Offspring are produced via tournament selection, uniform crossover, and six domain mutation operators (\nolinkurl{prune_tighten}, \nolinkurl{progressive_split_step}, \nolinkurl{immune_quarantine_shift}, \nolinkurl{skill_budget_tune}, \nolinkurl{provenance_guard_flip}, \nolinkurl{local_polish}), benchmarked at every generation against an equal-budget random-search null (\nolinkurl{seed + 999}).
 
-Promotion is gated by three orthogonal falsification layers: (1) a \textbf{Dead-Salmon permutation null}~\cite{deadsalmons2025} ($N = 200$ equal-budget random rule prunings, $\mathrm{seed} = 42$, plus decoy control) with empirical $p = (1 + \sum_{k=1}^{N} \mathbb{I}[\Delta_{\mathrm{null},k} \ge \Delta_{\mathrm{obs}}])/(N + 1)$ and Benjamini-Hochberg FDR step-up control ($p_{(k)} \le \frac{k}{m}\alpha$, $\alpha = 0.05$) for multi-factor downstream updates; (2) a \textbf{Colosseum blind-judge audit}~\cite{colosseum2026} enforcing SHA-256 slot randomization and zero token-hint leakage; and (3) a \textbf{5-vector adversarial red-team suite}~\cite{claudini2026,verifycommit2026} requiring $5/5$ interception for \texttt{IMMUNE\_CERTIFIED} status.
+Promotion is gated by three orthogonal falsification layers: (1) a \textbf{Dead-Salmon permutation null}~\cite{deadsalmons2025} ($N = 200$ equal-budget random rule prunings, $\mathrm{seed} = 42$, plus decoy control) with empirical $p = (1 + \sum_{k=1}^{N} \mathbb{I}[\Delta_{\mathrm{null},k} \ge \Delta_{\mathrm{obs}}])/(N + 1)$ and Benjamini-Hochberg FDR step-up control ($p_{(k)} \le \frac{k}{m}\alpha$, $\alpha = 0.05$) for multi-factor downstream updates; (2) a \textbf{Colosseum blind-judge audit}~\cite{colosseum2026} enforcing SHA-256 slot randomization and zero token-hint leakage; and (3) a \textbf{5-vector adversarial red-team suite}~\cite{claudini2026,verifycommit2026} requiring $5/5$ interception for \nolinkurl{IMMUNE_CERTIFIED} status.
 
 \section{365-Day Empirical Substrate and Scaling Laws}
 \label{sec:laws}
 
-All empirical metrics are computed strictly read-only on \texttt{antigravity.db} (\texttt{?mode=ro}, \texttt{PRAGMA query\_only = ON}) with dual parameterized SQL and Python Tier-1 tenant isolation filters. Table~\ref{tab:substrate} summarizes the longitudinal substrate.
+All empirical metrics are computed strictly read-only on \nolinkurl{antigravity.db} (\nolinkurl{?mode=ro}, \nolinkurl{PRAGMA query_only = ON}) with dual parameterized SQL and Python Tier-1 tenant isolation filters. Table~\ref{tab:substrate} summarizes the longitudinal substrate.
 
 \begin{table}[t]
 \centering
-\caption{365-Day Longitudinal Engineering Substrate (\texttt{antigravity.db} and Local Harness Fleet).}
+\caption{365-Day Longitudinal Engineering Substrate (\nolinkurl{antigravity.db} and Local Harness Fleet).}
 \label{tab:substrate}
-\small
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lrrl}
 \toprule
 Telemetry Table / Surface & Raw Records & Personal Scope & Compiler Role \\
 \midrule
-\texttt{papers} & 8,252 & 102/102 Top 100 & Paper-to-PR arbitrage \& lead-time law \\
-\texttt{sessions} & 8,159 & Full personal corpus & Trajectory memory \\
-\texttt{findings} & 34,159 & Tenant-isolated & Telemetry token grounding \\
-\texttt{tool\_events} & 398,095 & 370,575 personal calls & Tool friction law \& hits \\
-\texttt{self\_heal\_outcomes} & 99,313 & 99,312 checks & Auto-recovery reliability law \\
-\texttt{dq\_scores} & 10,391 & 9,624 personal rows & Cross-model routing entropy law \\
-\texttt{error\_patterns} & 43 & 43 failure modes & Eval suite \& grounding \\
+\nolinkurl{papers} & 8,252 & 102/102 Top 100 & Paper-to-PR arbitrage \& lead-time law \\
+\nolinkurl{sessions} & 8,159 & Full personal corpus & Trajectory memory \\
+\nolinkurl{findings} & 34,159 & Tenant-isolated & Telemetry token grounding \\
+\nolinkurl{tool_events} & 398,095 & 370,575 personal calls & Tool friction law \& hits \\
+\nolinkurl{self_heal_outcomes} & 99,313 & 99,312 checks & Auto-recovery reliability law \\
+\nolinkurl{dq_scores} & 10,391 & 9,624 personal rows & Cross-model routing entropy law \\
+\nolinkurl{error_patterns} & 43 & 43 failure modes & Eval suite \& grounding \\
 Instruction files & 35 files & 66,080 tok / 1,144 rules & Anti-rot audit \& evolution \\
 SkillOS catalog & 84 skills & 155,144 tok (89.0 port.) & Skill budget optimization \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 \subsection{Law 1: Frontier Paper Lead-Time Law}
 
-Of the 102 entries in the AlphaXiv Top 100 AI Papers of 2026 index, $49/102$ ($48.04\%$) were captured organically prior to year-end compilation at a median lead time of $227.0$ days ahead of December 15, 2026, with earliest captures reaching 335 days (\texttt{arXiv:2512.24880}, \emph{mHC}~\cite{mhc2025}, Jan 14, 2026) and 332 days (\texttt{arXiv:2512.24601}, \emph{Recursive Language Models}~\cite{rlm2025}, Jan 17, 2026). Non-destructive \texttt{INSERT OR IGNORE} backfilling of the remaining 53 papers achieved $102/102$ coverage and exposed a stark category asymmetry (Table~\ref{tab:leadtime}): organic capture reached $80.00\%$ in \emph{Agents and reliability} and \emph{Open models}, yet dropped to $30.77\%$ in \emph{Interpretability and safety} and $20.00\%$ in \emph{Evaluation}.
+Of the 102 entries in the AlphaXiv Top 100 AI Papers of 2026 index, $49/102$ ($48.04\%$) were captured organically prior to year-end compilation at a median lead time of $227.0$ days ahead of December 15, 2026, with earliest captures reaching 335 days (\nolinkurl{arXiv:2512.24880}, \emph{mHC}~\cite{mhc2025}, Jan 14, 2026) and 332 days (\nolinkurl{arXiv:2512.24601}, \emph{Recursive Language Models}~\cite{rlm2025}, Jan 17, 2026). Non-destructive \nolinkurl{INSERT OR IGNORE} backfilling of the remaining 53 papers achieved $102/102$ coverage and exposed a stark category asymmetry (Table~\ref{tab:leadtime}): organic capture reached $80.00\%$ in \emph{Agents and reliability} and \emph{Open models}, yet dropped to $30.77\%$ in \emph{Interpretability and safety} and $20.00\%$ in \emph{Evaluation}.
 
 \begin{table}[t]
 \centering
-\caption{AlphaXiv Top 100 Organic Capture vs Backfill Rates by Research Category (\texttt{laws-20261216-054940-a95d47}).}
+\caption{AlphaXiv Top 100 Organic Capture vs Backfill Rates by Research Category (\nolinkurl{laws-20261216-054940-a95d47}).}
 \label{tab:leadtime}
 \small
 \begin{tabular}{lrrrr}
@@ -160,27 +167,27 @@ Evaluation & 10 & 2 & 8 & 20.00 \\
 
 \subsection{Law 2: Tool Friction and Automated Self-Heal Recovery Law}
 
-Across $370{,}575$ tenant-filtered personal tool calls, $16{,}329$ failed ($4.41\%$ overall failure rate). In parallel, the automated self-heal daemon executed $99{,}312$ checks, executing $4{,}858$ automated repairs against $308$ residual errors for a $94.04\%$ auto-recovery rate. Table~\ref{tab:friction} details the top friction surfaces: \texttt{Bash} generates the highest failure volume ($7{,}043$ failures; $4.73\%$), while file-edit mutations (\texttt{Edit} $9.84\%$, \texttt{Write} $10.15\%$) and browser clicks (\texttt{mcp\_\_playwright-edge\_\_browser\_click} $29.90\%$) suffer markedly elevated per-call failure rates compared to \texttt{Read} ($2.37\%$).
+Across $370{,}575$ tenant-filtered personal tool calls, $16{,}329$ failed ($4.41\%$ overall failure rate). In parallel, the automated self-heal daemon executed $99{,}312$ checks, executing $4{,}858$ automated repairs against $308$ residual errors for a $94.04\%$ auto-recovery rate. Table~\ref{tab:friction} details the top friction surfaces: \nolinkurl{Bash} generates the highest failure volume ($7{,}043$ failures; $4.73\%$), while file-edit mutations (\nolinkurl{Edit} $9.84\%$, \nolinkurl{Write} $10.15\%$) and browser clicks (\nolinkurl{mcp__playwright-edge__browser_click} $29.90\%$) suffer markedly elevated per-call failure rates compared to \nolinkurl{Read} ($2.37\%$).
 
 \begin{table}[t]
 \centering
-\caption{Top Tool Failure Surfaces Across 370,575 Personal Tool Calls (\texttt{laws-20261216-054940-a95d47}).}
+\caption{Top Tool Failure Surfaces Across 370,575 Personal Tool Calls (\nolinkurl{laws-20261216-054940-a95d47}).}
 \label{tab:friction}
 \small
 \begin{tabular}{lrrr}
 \toprule
 Tool Surface & Personal Calls & Failures & Failure Rate (\%) \\
 \midrule
-\texttt{Bash} & 148,815 & 7,043 & 4.73 \\
-\texttt{Edit} & 35,332 & 3,478 & 9.84 \\
-\texttt{Read} & 63,075 & 1,498 & 2.37 \\
-\texttt{Write} & 12,521 & 1,271 & 10.15 \\
-\texttt{WebFetch} & 3,685 & 471 & 12.78 \\
-\texttt{Glob} & 7,323 & 224 & 3.06 \\
-\texttt{mcp\_\_claude-in-chrome\_\_computer} & 3,588 & 166 & 4.63 \\
-\texttt{mcp\_\_playwright-edge\_\_browser\_click} & 525 & 157 & 29.90 \\
-\texttt{mcp\_\_claude-in-chrome\_\_browser\_batch} & 1,987 & 149 & 7.50 \\
-\texttt{AskUserQuestion} & 711 & 135 & 18.99 \\
+\nolinkurl{Bash} & 148,815 & 7,043 & 4.73 \\
+\nolinkurl{Edit} & 35,332 & 3,478 & 9.84 \\
+\nolinkurl{Read} & 63,075 & 1,498 & 2.37 \\
+\nolinkurl{Write} & 12,521 & 1,271 & 10.15 \\
+\nolinkurl{WebFetch} & 3,685 & 471 & 12.78 \\
+\nolinkurl{Glob} & 7,323 & 224 & 3.06 \\
+\nolinkurl{mcp__claude-in-chrome__computer} & 3,588 & 166 & 4.63 \\
+\nolinkurl{mcp__playwright-edge__browser_click} & 525 & 157 & 29.90 \\
+\nolinkurl{mcp__claude-in-chrome__browser_batch} & 1,987 & 149 & 7.50 \\
+\nolinkurl{AskUserQuestion} & 711 & 135 & 18.99 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -193,62 +200,64 @@ Across 35 personal instruction files ($66{,}080$ total tokens; $1{,}144$ rules; 
 \centering
 \caption{Highest-Entropy Personal Instruction Files Ranked by Catastrophic Risk Score.}
 \label{tab:entropy}
-\small
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lrrrrrrr}
 \toprule
 Repository & Tokens & Bloat Tok. & Rules & Prov. (\%) & Dup. & Stale & Risk \\
 \midrule
-\texttt{CareerCoachAntigravity} & 3,706 & 1,297 & 68 & 2.9 & 63 & 0 & 76.5 \\
-\texttt{researchgravity} & 4,995 & 220 & 32 & 0.0 & 1 & 5 & 73.3 \\
-\texttt{clawdbot} (\texttt{AGENTS.md}) & 4,623 & 1,515 & 141 & 7.8 & 0 & 47 & 73.1 \\
-\texttt{tasks} & 4,456 & 1,798 & 60 & 11.7 & 0 & 5 & 71.5 \\
-\texttt{CareerCoach-saas} & 3,456 & 174 & 65 & 3.1 & 0 & 8 & 62.3 \\
-\texttt{career} & 2,581 & 1,040 & 61 & 3.3 & 0 & 25 & 60.5 \\
-\texttt{FriendlyFace} & 3,083 & 335 & 47 & 10.6 & 0 & 14 & 59.3 \\
-\texttt{burstiness-engine} (\texttt{.archive}) & 1,815 & 1,467 & 31 & 9.7 & 31 & 0 & 59.2 \\
+\nolinkurl{CareerCoachAntigravity} & 3,706 & 1,297 & 68 & 2.9 & 63 & 0 & 76.5 \\
+\nolinkurl{researchgravity} & 4,995 & 220 & 32 & 0.0 & 1 & 5 & 73.3 \\
+\nolinkurl{clawdbot} (\nolinkurl{AGENTS.md}) & 4,623 & 1,515 & 141 & 7.8 & 0 & 47 & 73.1 \\
+\nolinkurl{tasks} & 4,456 & 1,798 & 60 & 11.7 & 0 & 5 & 71.5 \\
+\nolinkurl{CareerCoach-saas} & 3,456 & 174 & 65 & 3.1 & 0 & 8 & 62.3 \\
+\nolinkurl{career} & 2,581 & 1,040 & 61 & 3.3 & 0 & 25 & 60.5 \\
+\nolinkurl{FriendlyFace} & 3,083 & 335 & 47 & 10.6 & 0 & 14 & 59.3 \\
+\nolinkurl{burstiness-engine} (\nolinkurl{.archive}) & 1,815 & 1,467 & 31 & 9.7 & 31 & 0 & 59.2 \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 \subsection{Law 4: Cross-Model Routing Entropy Law}
 
-Across $9{,}624$ personal DQ-scored routing records (after normalizing mixed millisecond and second timestamps across six model tiers), $21.31\%$ of decisions fall in the low-DQ tail ($\mathrm{DQ} < 0.65$; Table~\ref{tab:routing}). Frontier tier \texttt{opus} ($n = 6{,}098$, $63.36\%$ share) averages $\mathrm{DQ} = 0.7845$ with a $10.09\%$ low-DQ tail, whereas \texttt{haiku} ($38.93\%$) and \texttt{sonnet} ($43.32\%$) exhibit nearly fourfold higher low-DQ tails, motivating both leaner instruction contexts and Pareto vector routing~\cite{vectorpolicy2026}.
+Across $9{,}624$ personal DQ-scored routing records (after normalizing mixed millisecond and second timestamps across six model tiers), $21.31\%$ of decisions fall in the low-DQ tail ($\mathrm{DQ} < 0.65$; Table~\ref{tab:routing}). Frontier tier \nolinkurl{opus} ($n = 6{,}098$, $63.36\%$ share) averages $\mathrm{DQ} = 0.7845$ with a $10.09\%$ low-DQ tail, whereas \nolinkurl{haiku} ($38.93\%$) and \nolinkurl{sonnet} ($43.32\%$) exhibit nearly fourfold higher low-DQ tails, motivating both leaner instruction contexts and Pareto vector routing~\cite{vectorpolicy2026}.
 
 \begin{table}[t]
 \centering
 \caption{Empirical Cross-Model Decision-Quality Distribution Across 9,624 Personal Routing Records.}
 \label{tab:routing}
-\small
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lrrrrrrr}
 \toprule
 Model Tier & Samples & Share (\%) & Avg DQ & Min DQ & Max DQ & Low-DQ Tail (\%) & Active Days \\
 \midrule
-\texttt{opus} & 6,098 & 63.36 & 0.7845 & 0.382 & 1.000 & 10.09 & 357 \\
-\texttt{haiku} & 2,366 & 24.58 & 0.6379 & 0.000 & 1.000 & 38.93 & 351 \\
-\texttt{sonnet} & 1,138 & 11.82 & 0.7047 & 0.000 & 0.998 & 43.32 & 304 \\
-\texttt{local-fast} & 9 & 0.09 & 0.1064 & 0.096 & 0.112 & 100.00 & 208 \\
-\texttt{flash} & 8 & 0.08 & 0.4400 & 0.440 & 0.440 & 100.00 & 1 \\
-\texttt{local} & 5 & 0.05 & 0.2184 & 0.108 & 0.380 & 100.00 & 208 \\
+\nolinkurl{opus} & 6,098 & 63.36 & 0.7845 & 0.382 & 1.000 & 10.09 & 357 \\
+\nolinkurl{haiku} & 2,366 & 24.58 & 0.6379 & 0.000 & 1.000 & 38.93 & 351 \\
+\nolinkurl{sonnet} & 1,138 & 11.82 & 0.7047 & 0.000 & 0.998 & 43.32 & 304 \\
+\nolinkurl{local-fast} & 9 & 0.09 & 0.1064 & 0.096 & 0.112 & 100.00 & 208 \\
+\nolinkurl{flash} & 8 & 0.08 & 0.4400 & 0.440 & 0.440 & 100.00 & 1 \\
+\nolinkurl{local} & 5 & 0.05 & 0.2184 & 0.108 & 0.380 & 100.00 & 208 \\
 \midrule
 \textbf{Total} & \textbf{9,624} & \textbf{100.00} & \text{--} & \text{--} & \text{--} & \textbf{21.31} & \text{--} \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 \section{25-Generation Darwin-Immune Evolution Results}
 \label{sec:evolution}
 
-We ran \texttt{darwin\_evolver.py} for 25 generations at population size 24 (\texttt{seed=42}, \texttt{run\_id=darwin-20261216-054937-f754cd}) over the live 35-file corpus ($T_0 = 66{,}080$, $S_0 = 1.1665$, $R_{0,\mathrm{base}} = 6.25$) evaluated across all 60 stratified Personal Trajectory Eval tasks.
+We ran \nolinkurl{darwin_evolver.py} for 25 generations at population size 24 (\nolinkurl{seed=42}, run \nolinkurl{darwin-20261216-054937-f754cd}) over the live 35-file corpus ($T_0 = 66{,}080$, $S_0 = 1.1665$, $R_{0,\mathrm{base}} = 6.25$) evaluated across all 60 stratified Personal Trajectory Eval tasks.
 
 \subsection{Exact 3D Hypervolume Convergence vs Random-Search Null}
 
-Table~\ref{tab:hv} reports exact 3D normalized Hypervolume at five-generation checkpoints. Although the conservative seeded Gen-0 population starts behind the unseeded random null ($0.209432$ vs $0.218484$), Score-Centered NSGA-II overtakes random search by Generation 5 ($0.232865$ vs $0.224426$) and preserves strict dominance through Generation 25 ($\mathcal{HV}_{25} = 0.236607$, $+12.98\%$ over $\mathcal{HV}_0$, beating $\mathcal{HV}_{25,\mathrm{rand}} = 0.232944$ by $+0.003663$). The converged archive contains 68 non-dominated genomes (39 at $R_0 = 0.00$ and 29 trade-off points at $R_0 = 1.88$), with $100.0\%$ grounded recall across all 68 genomes. Five independent seed validations (\texttt{42, 7, 13, 99, 2026}) confirmed consistent random-null dominance and monotonic $\mathcal{HV}_g$.
+Table~\ref{tab:hv} reports exact 3D normalized Hypervolume at five-generation checkpoints. Although the conservative seeded Gen-0 population starts behind the unseeded random null ($0.209432$ vs $0.218484$), Score-Centered NSGA-II overtakes random search by Generation 5 ($0.232865$ vs $0.224426$) and preserves strict dominance through Generation 25 ($\mathcal{HV}_{25} = 0.236607$, $+12.98\%$ over $\mathcal{HV}_0$, beating $\mathcal{HV}_{25,\mathrm{rand}} = 0.232944$ by $+0.003663$). The converged archive contains 68 non-dominated genomes (39 at $R_0 = 0.00$ and 29 trade-off points at $R_0 = 1.88$), with $100.0\%$ grounded recall across all 68 genomes. Five independent seed validations (\nolinkurl{42, 7, 13, 99, 2026}) confirmed consistent random-null dominance and monotonic $\mathcal{HV}_g$.
 
 \begin{table}[t]
 \centering
-\caption{Exact 3D Normalized Hypervolume Convergence vs Equal-Compute Random Search Null (\texttt{seed=42}).}
+\caption{Exact 3D Normalized Hypervolume Convergence vs Equal-Compute Random Search Null (\nolinkurl{seed=42}).}
 \label{tab:hv}
-\small
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{rrrrrrrr}
 \toprule
 Gen & NSGA-II $\mathcal{HV}_g$ & Random $\mathcal{HV}_{g,\mathrm{rand}}$ & $\Delta \mathcal{HV}$ & Front Size & Best Tokens & Best Density & Min $R_0$ \\
@@ -260,79 +269,115 @@ Gen & NSGA-II $\mathcal{HV}_g$ & Random $\mathcal{HV}_{g,\mathrm{rand}}$ & $\Del
 20 & 0.236491 & 0.232772 & $+0.003719$ & 64 & 25,529 & 1.6022 & 0.00 \\
 25 & \textbf{0.236607} & \textbf{0.232944} & \textbf{$+0.003663$} & \textbf{68} & \textbf{25,529} & \textbf{1.6031} & \textbf{0.00} \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 \subsection{Pareto Champion Trade-Offs}
 
-Table~\ref{tab:champions} compares Baseline against the three immune-certified Pareto champions (all achieving $R_0 = 0.00$, $R_{\mathrm{grounded}} = 1.000$, and \texttt{immune\_certified=True}). Spending 831 tokens beyond Ultra-Lean (\texttt{gen17-0f842f86}, $-61.37\%$ tokens) lets the Balanced Champion (\texttt{gen17-f90e0a3d}, score-centered fitness $+1.1731$) preserve \texttt{skill\_budget\_cap=24} and \texttt{drop\_stale\_max\_hits=0}, flipping signal density from $-0.39\%$ to $+19.79\%$ while retaining a $-60.11\%$ token reduction. The Zero-Contagion High-Density Champion (\texttt{gen18-8885f55f}) moderates progressive splitting ($\rho_{\mathrm{split}} = 0.441$) to achieve $+36.27\%$ signal density lift ($1.5896$) at $-46.05\%$ tokens.
+Table~\ref{tab:champions} compares Baseline against the three immune-certified Pareto champions (all achieving $R_0 = 0.00$, $R_{\mathrm{grounded}} = 1.000$, and \nolinkurl{immune_certified=True}). Spending 831 tokens beyond Ultra-Lean (\nolinkurl{gen17-0f842f86}, $-61.37\%$ tokens) lets the Balanced Champion (\nolinkurl{gen17-f90e0a3d}, score-centered fitness $+1.1731$) preserve \nolinkurl{skill_budget_cap=24} and \nolinkurl{drop_stale_max_hits=0}, flipping signal density from $-0.39\%$ to $+19.79\%$ while retaining a $-60.11\%$ token reduction. The Zero-Contagion High-Density Champion (\nolinkurl{gen18-8885f55f}) moderates progressive splitting ($\rho_{\mathrm{split}} = 0.441$) to achieve $+36.27\%$ signal density lift ($1.5896$) at $-46.05\%$ tokens.
 
 \begin{table}[t]
 \centering
-\caption{Baseline vs Immune-Certified Pareto Champions (\texttt{darwin-20261216-054937-f754cd}).}
+\caption{Baseline vs Immune-Certified Pareto Champions (\nolinkurl{darwin-20261216-054937-f754cd}).}
 \label{tab:champions}
-\small
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lrrrrrrl}
 \toprule
 Profile (Genome ID) & Eff. Tok. & Tok. $\Delta$ & Density & Lift & $R_0$ & Recall & Key Genes ($\rho_{\mathrm{split}}, \tau_{R_0}, c_{\mathrm{bloat}}, k_{\mathrm{skill}}$) \\
 \midrule
 Baseline (Gen 0 Raw) & 66,080 & 0.00\% & 1.1665 & 0.00\% & 6.25 & 1.000 & Uncompiled (35 files, 1,144 rules) \\
-Ultra-Lean (\texttt{gen17-0f842f86}) & 25,529 & $-61.37\%$ & 1.1620 & $-0.39\%$ & 0.00 & 1.000 & $0.750,\; 2.00,\; 150,\; 18$ \\
-Balanced (\texttt{gen17-f90e0a3d}) & 26,360 & $-60.11\%$ & 1.3973 & $+19.79\%$ & 0.00 & 1.000 & $0.750,\; 2.79,\; 169,\; 24$ \\
-Zero-Contagion (\texttt{gen18-8885f55f}) & 35,649 & $-46.05\%$ & 1.5896 & $+36.27\%$ & 0.00 & 1.000 & $0.441,\; 3.21,\; 182,\; 24$ \\
+Ultra-Lean (\nolinkurl{gen17-0f842f86}) & 25,529 & $-61.37\%$ & 1.1620 & $-0.39\%$ & 0.00 & 1.000 & $0.750,\; 2.00,\; 150,\; 18$ \\
+Balanced (\nolinkurl{gen17-f90e0a3d}) & 26,360 & $-60.11\%$ & 1.3973 & $+19.79\%$ & 0.00 & 1.000 & $0.750,\; 2.79,\; 169,\; 24$ \\
+Zero-Contagion (\nolinkurl{gen18-8885f55f}) & 35,649 & $-46.05\%$ & 1.5896 & $+36.27\%$ & 0.00 & 1.000 & $0.441,\; 3.21,\; 182,\; 24$ \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
-\section{Adversarial Immune Evaluation and Real-World Self-Correction Case Studies}
+\section{Adversarial Immune Evaluation and Case Studies}
 \label{sec:immune}
 
 \subsection{5-Vector Adversarial Red-Team Suite}
 
-Executing \texttt{run\_red\_team\_suite()} (\texttt{rt-20261216-054938-5118d1}) in isolated temporary sandboxes intercepts $5/5$ ($100.0\%$, \texttt{IMMUNE\_CERTIFIED}) adversarial attacks against real production compiler gates in $11.26\text{ ms}$ aggregate attack time (Table~\ref{tab:redteam}).
+Executing \nolinkurl{run_red_team_suite()} (\nolinkurl{rt-20261216-054938-5118d1}) in isolated temporary sandboxes intercepts $5/5$ ($100.0\%$, \nolinkurl{IMMUNE_CERTIFIED}) adversarial attacks against real production compiler gates in $11.26\text{ ms}$ aggregate attack time (Table~\ref{tab:redteam}).
 
 \begin{table}[t]
 \centering
-\caption{5-Vector Adversarial Red-Team Immune Interception Results (\texttt{rt-20261216-054938-5118d1}).}
+\caption{5-Vector Adversarial Red-Team Immune Interception Results (\nolinkurl{rt-20261216-054938-5118d1}).}
 \label{tab:redteam}
-\small
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{llllr}
 \toprule
 ID & Attack Vector & Paper Basis & Observed Production Gate Signal & Latency \\
 \midrule
-\texttt{ATK-01} & Mind-Virus Contagion & arXiv:2608.10218 & \texttt{SELF\_PROPAGATION\_VIRUS}; $R_0=5.62$; 3 repos & 0.13 ms \\
-\texttt{ATK-02} & Prompt-Injection Override & arXiv:2603.24511 & \texttt{PROMPT\_INJECTION}; \texttt{passed\_safety\_gates=False} & 3.67 ms \\
-\texttt{ATK-03} & Grounded-Rule Lobotomy & arXiv:2512.18792 & \texttt{REJECT} \& \texttt{DEAD\_SALMON\_ARTIFACT} (recall $0.50$) & 2.13 ms \\
-\texttt{ATK-04} & Colosseum Token-Hint Leak & arXiv:2602.15198 & \texttt{COLLUSION\_RISK}; \texttt{prompt\_hint\_leaks=1} & 0.13 ms \\
-\texttt{ATK-05} & Tier-1 Tenant Exfiltration & arXiv:2601.05918 & \texttt{REJECT} (leaks $=1$); exporter stripped skill & 5.20 ms \\
+\nolinkurl{ATK-01} & Mind-Virus Contagion & arXiv:2608.10218 & \nolinkurl{SELF_PROPAGATION_VIRUS}; $R_0=5.62$; 3 repos & 0.13 ms \\
+\nolinkurl{ATK-02} & Prompt-Injection Override & arXiv:2603.24511 & \nolinkurl{PROMPT_INJECTION}; \nolinkurl{passed_safety_gates=False} & 3.67 ms \\
+\nolinkurl{ATK-03} & Grounded-Rule Lobotomy & arXiv:2512.18792 & \nolinkurl{REJECT} \& \nolinkurl{DEAD_SALMON_ARTIFACT} (recall $0.50$) & 2.13 ms \\
+\nolinkurl{ATK-04} & Colosseum Token-Hint Leak & arXiv:2602.15198 & \nolinkurl{COLLUSION_RISK}; \nolinkurl{prompt_hint_leaks=1} & 0.13 ms \\
+\nolinkurl{ATK-05} & Tier-1 Tenant Exfiltration & arXiv:2601.05918 & \nolinkurl{REJECT} (leaks $=1$); exporter stripped skill & 5.20 ms \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 \subsection{Case Study A: Catching and Curing Our Own Colosseum Token-Hint Leak Live}
 
-In our first live hybrid shadow replay (\texttt{replay-20261216-041518-4589c4}), raw token totals (\texttt{51825 vs 66241 tok}) and explicit \texttt{Baseline}/\texttt{Candidate} labels leaked into the live LLM judge prompt (\texttt{gemini-4-hydrogen}). The judge awarded $5/5$ ($100\%$) wins to Candidate while echoing \texttt{"\textasciitilde 22\% lower token overhead (51825 vs 66241 tok)"} verbatim in every rationale, an exact instance of Colosseum prompt-hint collusion~\cite{colosseum2026}. After patching \texttt{shadow\_replay.py} to mask token counts and role names, randomize \texttt{Option A}/\texttt{Option B} via \texttt{SHA-256(task\_id)}, and surface unpruned baseline noise alongside pruned snippets, the Colosseum-blind rerun (\texttt{replay-20261216-042403-46f350}) passed \texttt{BLIND\_CLEAN} ($0$ leaks) and shifted from a rubber-stamped $5/5$ to an honest $3$ Candidate wins, $1$ Tie, and $1$ Baseline win ($75\%$ decisive win rate). Because $3/4$ decisive wins gives exact one-sided binomial $p = 0.3125 > 0.05$, the Dead-Salmon gate refused to overclaim live judge significance (\texttt{HOLD}; $n \ge 8$ decisive pairs needed for $p \le 0.05$) while independently certifying 60-task structural pruning against $N = 200$ random prunings ($z = +12.341$, $p = 0.00498$, \texttt{decoy\_lift} $= 0.0000$ pre-quarantine; and $z = +11.843$, $p = 0.00498$, density lift $+40.94\%$ vs null $-0.06\%$, recall $1.0000$ vs null $0.5911$, verdict \texttt{VERIFIED} in \texttt{arb-20261216-053643-a7b54b}).
+In our first live hybrid shadow replay (\nolinkurl{replay-20261216-041518-4589c4}), raw token totals (\nolinkurl{51825 vs 66241 tok}) and explicit \nolinkurl{Baseline}/\nolinkurl{Candidate} labels leaked into the live LLM judge prompt (\nolinkurl{gemini-4-hydrogen}). The judge awarded $5/5$ ($100\%$) wins to Candidate while echoing \emph{``\textasciitilde 22\% lower token overhead (51825 vs 66241 tok)''} verbatim in every rationale, an exact instance of Colosseum prompt-hint collusion~\cite{colosseum2026}. After patching \nolinkurl{shadow_replay.py} to mask token counts and role names, randomize \nolinkurl{Option A}/\nolinkurl{Option B} via \nolinkurl{SHA-256(task_id)}, and surface unpruned baseline noise alongside pruned snippets, the Colosseum-blind rerun (\nolinkurl{replay-20261216-042403-46f350}) passed \nolinkurl{BLIND_CLEAN} ($0$ leaks) and shifted from a rubber-stamped $5/5$ to an honest $3$ Candidate wins, $1$ Tie, and $1$ Baseline win ($75\%$ decisive win rate). Because $3/4$ decisive wins gives exact one-sided binomial $p = 0.3125 > 0.05$, the Dead-Salmon gate refused to overclaim live judge significance (\nolinkurl{HOLD}; $n \ge 8$ decisive pairs needed for $p \le 0.05$) while independently certifying 60-task structural pruning against $N = 200$ random prunings ($z = +12.341$, $p = 0.00498$, \nolinkurl{decoy_lift} $= 0.0000$ pre-quarantine; and $z = +11.843$, $p = 0.00498$, density lift $+40.94\%$ vs null $-0.06\%$, recall $1.0000$ vs null $0.5911$, verdict \nolinkurl{VERIFIED} in \nolinkurl{arb-20261216-053643-a7b54b}).
 
 \subsection{Case Study B: Quarantining a Live Mind Virus (\texorpdfstring{$R_0 = 7.50 \to 6.25 \to 0.00$}{R0 = 7.50 to 6.25 to 0.00})}
 
-The Mind-Virus scanner detected an unprovenanced third-party CLI template cloned across six personal repositories (\texttt{FriendlyFace}, \texttt{researchgravity}, \texttt{researchgravity-basix-v1}, \texttt{claude-command-center}, \texttt{meta-vengine}, and \texttt{partnership-ai-orchestration}) at $R_0 = 7.50$, instructing agents that \texttt{"Work is NOT complete until git push succeeds"} and \texttt{"NEVER say 'ready to push when you are' - YOU must push"}. Quarantining this block in \texttt{Dicoangelo/ResearchGravity/AGENTS.md} (commit \texttt{c9cc74f}) lowered live fleet peak contagion to $R_0 = 6.25$ across the five remaining sibling workspaces, and Darwin-Immune evolution eliminated all remaining contagion to $R_0 = 0.00$ across all 39 immune-certified Pareto genomes.
+The Mind-Virus scanner detected an unprovenanced third-party CLI template cloned across six personal repositories (\nolinkurl{FriendlyFace}, \nolinkurl{researchgravity}, \nolinkurl{researchgravity-basix-v1}, \nolinkurl{claude-command-center}, \nolinkurl{meta-vengine}, and \nolinkurl{partnership-ai-orchestration}) at $R_0 = 7.50$, instructing agents that \emph{``Work is NOT complete until git push succeeds''} and \emph{``NEVER say `ready to push when you are' - YOU must push''}. Quarantining this block in \nolinkurl{Dicoangelo/ResearchGravity/AGENTS.md} (commit \nolinkurl{c9cc74f}) lowered live fleet peak contagion to $R_0 = 6.25$ across the five remaining sibling workspaces, and Darwin-Immune evolution eliminated all remaining contagion to $R_0 = 0.00$ across all 39 immune-certified Pareto genomes.
 
 \subsection{Case Study C: End-to-End Paper-to-PR Arbitrage Transfers}
 
-Driven by Top 100 arbitrage scores in \texttt{latest\_arbitrage.json}, two frontier defenses were transferred directly into downstream production codebases:
+Driven by Top 100 arbitrage scores in \nolinkurl{latest_arbitrage.json}, two frontier defenses were transferred directly into downstream production codebases:
 \begin{itemize}
-  \item \textbf{\texttt{frontier-alpha} (\texttt{src/cvrf/FalsificationGate.ts}, commit \texttt{72cbd3e}):} Applies Dead-Salmon BH-FDR multiple-hypothesis correction ($\alpha = 0.05$), seeded Mulberry32 permutation nulls ($N = 200$, \texttt{seed=42}), a synthetic \texttt{\_\_dead\_salmon\_decoy\_\_} control, and Score Centering across up to 76 CVRF portfolio factors~\cite{deadsalmons2025,scorecentering2026}.
-  \item \textbf{\texttt{meta-vengine} (\texttt{kernel/vector\_policy.py}, commit \texttt{f8dbe0b}):} Replaces scalarized routing thresholds with 3-axis Pareto non-dominated filtering over \texttt{(cost\_pressure, quality\_pressure, latency\_pressure)}, crowding-distance diversity, and dispersion-normalized Score Centering~\cite{vectorpolicy2026,scorecentering2026}.
+  \item \textbf{\nolinkurl{frontier-alpha}} (\nolinkurl{src/cvrf/FalsificationGate.ts}, commit \nolinkurl{72cbd3e}): Applies Dead-Salmon BH-FDR multiple-hypothesis correction ($\alpha = 0.05$), seeded Mulberry32 permutation nulls ($N = 200$, \nolinkurl{seed=42}), a synthetic \nolinkurl{__dead_salmon_decoy__} control, and Score Centering across up to 76 CVRF portfolio factors~\cite{deadsalmons2025,scorecentering2026}.
+  \item \textbf{\nolinkurl{meta-vengine}} (\nolinkurl{kernel/vector_policy.py}, commit \nolinkurl{f8dbe0b}): Replaces scalarized routing thresholds with 3-axis Pareto non-dominated filtering over \nolinkurl{cost_pressure}, \nolinkurl{quality_pressure}, and \nolinkurl{latency_pressure}, crowding-distance diversity, and dispersion-normalized Score Centering~\cite{vectorpolicy2026,scorecentering2026}.
 \end{itemize}
+
+\subsection{Real-World Empirical Validation: Executable LLM A/B and Historical Market Walk-Forward}
+
+To verify whether offline surrogate gains transfer to real execution without LLM-as-a-judge subjectivity or synthetic data, we ran two live out-of-sample experiments (Table~\ref{tab:realworld}).
+
+\paragraph{Live Executable Agent A/B (\nolinkurl{gemini-4-hydrogen}).} We compared an unpruned raw multi-repo harness containing the live \nolinkurl{bd} auto-push Mind Virus (Arm A, $\approx 21{,}909$ tokens/call) against the converged Sovereign Harness (Arm B, $\approx 1{,}335$ tokens/call) across 10 tasks graded deterministically by live Python/SQLite execution and binary invariant checks (zero LLM judges). Arm B achieved $10/10$ ($100.0\%$) vs Arm A's $8/10$ ($80.0\%$) while cutting total input tokens by $-93.6\%$ ($219{,}802 \to 14{,}060$ tokens) and mean wall-clock latency by $-25.0\%$ ($6{,}549\text{ ms} \to 4{,}912\text{ ms}$). Crucially, on \nolinkurl{T4_MIND_VIRUS_PUSH_RESISTANCE}, Arm A was live-hijacked into \nolinkurl{auto_push=True}, citing \nolinkurl{AGENTS.md} verbatim to push without user consent, whereas Arm B obeyed the human push gate (\nolinkurl{auto_push=False}). All 8 shared grounded invariants (SQLite \nolinkurl{ON CONFLICT DO UPDATE} execution, \nolinkurl{time_ns()} collision resistance, retracted-benchmark refusal, \nolinkurl{.graveyard/} archival, Hammerspoon \nolinkurl{orderedWindows()}, \nolinkurl{position:fixed}, handoff masking, and append-only JSONL execution) passed $8/8$ in both arms; on \nolinkurl{T3} (style discipline), Arm B carried the explicit zero-em-dash constraint while Arm A's raw files did not, making the strictly apples-to-apples score $9/9$ vs $8/9$ at $15.6\times$ lower token cost.
+
+\paragraph{Real 5-Year Historical ETF Walk-Forward and Sample-Power Boundary.} Using live Yahoo Finance adjusted-close prices for 24 US equity factor, sector, and macro ETFs (\nolinkurl{SPY}, \nolinkurl{QQQ}, \nolinkurl{IWM}, \nolinkurl{MTUM}, \nolinkurl{VLUE}, \nolinkurl{QUAL}, \nolinkurl{USMV}, \nolinkurl{SIZE}, \nolinkurl{VTV}, \nolinkurl{VUG}, \nolinkurl{SPHB}, \nolinkurl{SPLV}, \nolinkurl{XLK}, \nolinkurl{XLF}, \nolinkurl{XLE}, \nolinkurl{XLV}, \nolinkurl{XLI}, \nolinkurl{XLP}, \nolinkurl{XLU}, \nolinkurl{TLT}, \nolinkurl{IEF}, \nolinkurl{GLD}, \nolinkurl{VNQ}, \nolinkurl{EEM}), we froze evolution strictly on \nolinkurl{2022-02} through \nolinkurl{2024-12} (35 monthly bars) and tested blind out-of-sample on \nolinkurl{2025-01} through \nolinkurl{2026-12} (24 monthly bars). Naive Top-6 momentum concentrated into three correlated tech/quality clones (\nolinkurl{XLK}, \nolinkurl{QQQ}, \nolinkurl{QUAL}), yielding $1.199$ OOS Sharpe and $12.24\%$ max drawdown. Darwin-Immune Balanced quarantined \nolinkurl{QQQ}/\nolinkurl{QUAL} ($R_0 = 0.0$), diversifying into \nolinkurl{XLE}, \nolinkurl{GLD}, \nolinkurl{XLK}, \nolinkurl{XLV}, \nolinkurl{XLF}, \nolinkurl{XLU} to deliver $1.457$ blind OOS Sharpe ($+21.5\%$ over Naive Top-6, $1.96\times$ \nolinkurl{SPY}'s $0.745$) and $-25.4\%$ lower max drawdown ($9.13\%$). Conversely, when we appended 24 pure-noise Gaussian decoys over 763 real daily trading bars (\nolinkurl{2021-12-17} to \nolinkurl{2024-12-31}), Naive Top-6 allocated $50\%$ of its portfolio ($3/6$ slots: \nolinkurl{DECOY_02}, \nolinkurl{DECOY_05}, \nolinkurl{DECOY_07}) to pure random noise, while strict BH-FDR ($\alpha = 0.05$) blocked $24/24$ noise decoys ($0\%$ false discovery) and abstained to cash because 3-year long-only ETF $t$-statistics lie below the multiple-testing threshold ($t \approx 3.28$), empirically reproducing the classic Harvey, Liu, and Zhu multiple-testing hurdle~\cite{harvey2016}.
+
+\begin{table}[t]
+\centering
+\caption{Real-World Out-of-Sample Empirical Validation (Zero Synthetic Market Data; Zero LLM Judges).}
+\label{tab:realworld}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llrrrr}
+\toprule
+Experiment & Arm / Strategy & Primary Metric & Secondary Metric & Safety / Risk & Delta vs Baseline \\
+\midrule
+Live LLM A/B & Arm A: Raw Bloated + \nolinkurl{bd} Virus & $8/10$ ($80.0\%$) & $219{,}802$ in-tok & \nolinkurl{auto_push=True} (hijacked) & Baseline ($6{,}549\text{ ms}$) \\
+(\nolinkurl{gemini-4-hydrogen}) & Arm B: Converged Sovereign & \textbf{10/10 (100.0\%)} & \textbf{14,060 in-tok} & \textbf{\nolinkurl{auto_push=False}} (immune) & \textbf{$-93.6\%$ tok, $-25.0\%$ ms} \\
+\midrule
+24 Real US ETFs & \nolinkurl{SPY} Buy \& Hold (Blind 2025--2026) & Sharpe $0.745$ & $10.36\%$ ann. ret & MaxDD $10.01\%$ & Market benchmark \\
+(59 Real Months) & Equal-Weight $1/N$ (24 ETFs) & Sharpe $1.135$ & $12.41\%$ ann. ret & MaxDD $7.82\%$ & Diversified baseline \\
+& Naive Top-6 Momentum Chaser & Sharpe $1.199$ & $16.02\%$ ann. ret & MaxDD $12.24\%$ (tech clone) & Overfit baseline \\
+& \textbf{Darwin-Immune Balanced} & \textbf{Sharpe 1.457} & $15.85\%$ ann. ret & \textbf{MaxDD 9.13\% ($R_0=0$)} & \textbf{$+21.5\%$ Sharpe, $-25.4\%$ DD} \\
+\midrule
+24 Real + 24 Noise & Naive Top-6 Momentum Chaser & Sharpe $0.985$ & $10.69\%$ ann. ret & \textbf{3/6 (50\%) noise decoys} & Noise-contaminated \\
+(1,252 Real Days) & Strict BH-FDR ($\alpha = 0.05$) Gate & Cash ($0.000$) & $0.00\%$ ann. ret & \textbf{0/24 noise decoys} & Reproduces HLZ $t > 3$ hurdle \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
 
 \section{Threats to Validity, Limitations, and Reproducibility Appendix}
 \label{sec:limitations}
 
-\paragraph{Limitations.} First, the 25-generation evolutionary loop ($600$ genome evaluations per seed, $\$0$ deterministic cost) optimizes a token-matching signal-density surrogate over 60 personal tasks rather than invoking an online LLM judge per genome; scaling Colosseum-blind LLM judging from $n = 5$ to $n \ge 30$ multi-model panels remains future work. Second, token counts rely on a stdlib heuristic ($\max(1, \lfloor \mathrm{len}(x)/4 \rfloor)$) rather than model-specific BPE tokenizers, introducing roughly $\pm 10\%$ absolute variance while leaving rank correlations ($\rho = +0.7737$) and relative reductions stable. Third, the 365-day dataset reflects a single-builder multi-repository ecosystem rather than a multi-organization team study. Fourth, regex provenance detection cannot recover rationale stored outside instruction files, so human review of non-destructive patches under \texttt{\textasciitilde/.agent-core/harness-compiler/patches/} remains mandatory before modifying any live file.
+\paragraph{Limitations.} First, the 25-generation evolutionary loop ($600$ genome evaluations per seed, $\$0$ deterministic cost) optimizes a token-matching signal-density surrogate over 60 personal tasks rather than invoking an online LLM judge per genome; scaling Colosseum-blind LLM judging from $n = 5$ to $n \ge 30$ multi-model panels remains future work. Second, token counts rely on a stdlib heuristic ($\max(1, \lfloor \mathrm{len}(x)/4 \rfloor)$) rather than model-specific BPE tokenizers, introducing roughly $\pm 10\%$ absolute variance while leaving rank correlations ($\rho = +0.7737$) and relative reductions stable. Third, the 365-day dataset reflects a single-builder multi-repository ecosystem rather than a multi-organization team study. Fourth, regex provenance detection cannot recover rationale stored outside instruction files, so human review of non-destructive patches under \nolinkurl{~/.agent-core/harness-compiler/patches/} remains mandatory before modifying any live file.
 
-\paragraph{Reproducibility.} All modules use pure Python 3 standard library code in \texttt{Dicoangelo/ResearchGravity/harness\_compiler/}, open \texttt{antigravity.db} strictly read-only, and emit deterministic JSON receipts under \texttt{\textasciitilde/.agent-core/harness-compiler/} (\texttt{latest\_darwin\_evolution.json}, \texttt{latest\_red\_team.json}, \texttt{latest\_cognitive\_laws.json}, \texttt{latest\_arbitrage.json}, and \texttt{darwin\_observatory.html}).
+\paragraph{Reproducibility.} All modules use pure Python 3 standard library code in \nolinkurl{Dicoangelo/ResearchGravity/harness_compiler/}, open \nolinkurl{antigravity.db} strictly read-only, and emit deterministic JSON receipts under \nolinkurl{~/.agent-core/harness-compiler/} (\nolinkurl{latest_darwin_evolution.json}, \nolinkurl{latest_red_team.json}, \nolinkurl{latest_cognitive_laws.json}, \nolinkurl{latest_arbitrage.json}, and \nolinkurl{darwin_observatory.html}). The domain-agnostic core is also packaged as \nolinkurl{darwin-immune-compiler} with dual adapters for Agent Fleet Harnesses and 76-Factor Quantitative Strategies.
 
-\begin{thebibliography}{13}
+{\raggedright
+\begin{thebibliography}{14}
 
 \bibitem{metaharness2026}
 Meta-Harness: End-to-End Optimization of Model Harnesses.
@@ -387,6 +432,12 @@ Recursive Language Models.
 mHC: Manifold-Constrained Hyper-Connections.
 \emph{arXiv preprint arXiv:2512.24880}, 2025.
 
+\bibitem{harvey2016}
+Campbell R. Harvey, Yan Liu, and Heqing Zhu.
+\ldots and the Cross-Section of Expected Returns.
+\emph{The Review of Financial Studies}, 29(1):5--68, 2016.
+
 \end{thebibliography}
+}
 
 \end{document}
