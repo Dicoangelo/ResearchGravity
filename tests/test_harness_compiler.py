@@ -1933,6 +1933,50 @@ class TestAntigravityConvergence:
         assert report2.skills_converged == report.skills_converged
         assert report2.mcps_converged == report.mcps_converged
 
+    def test_progressive_rule_split_and_skillos_budget_packer(self, tmp_path: Path) -> None:
+        from harness_compiler.agy_exporter import export_antigravity_plugin
+
+        env = self._seed_substrate(tmp_path, verdict="PROMOTE")
+        # Add meta-vengine repo-specific sections to CLAUDE.md
+        (env["claude_home"] / "CLAUDE.md").write_text(
+            "# CLAUDE.md\n\nThis file provides guidance to Claude Code when working with the meta-vengine codebase.\n\n"
+            "## Overview\nMeta-vengine routing details.\n\n"
+            "## Commands\n`uni-ai` command list.\n\n"
+            "## Grok Bot / Ledger handoff\nAlways append to ~/Desktop/LEDGER_HANDOFF_BACK.md.\n",
+            encoding="utf-8",
+        )
+        report = export_antigravity_plugin(
+            plugin_name="sovereign-harness",
+            out_home=env["out_home"],
+            plugins_root=env["plugins_root"],
+            claude_home=env["claude_home"],
+            claude_json=env["claude_json"],
+            agy_mcp_config=env["agy_mcp_config"],
+            extra_skill_roots=[env["existing_skills"]],
+            max_skills=2,
+            max_desc_chars=60,
+        )
+        pdir = Path(report.plugin_dir)
+        assert all(c["passed"] for c in report.validation_checks)
+        # Progressive rule split verified
+        assert (pdir / "rules" / "meta-vengine.md").exists()
+        mv_rule = (pdir / "rules" / "meta-vengine.md").read_text(encoding="utf-8")
+        assert "trigger: model_decision" in mv_rule
+        assert "## Overview" in mv_rule
+        agents_rule = (pdir / "rules" / "AGENTS.md").read_text(encoding="utf-8")
+        assert "## Overview" not in agents_rule
+        assert "LEDGER_HANDOFF_BACK.md" in agents_rule
+
+        # Budget cap verified: 1 native + 1 top-ranked active, rest archived to index
+        active_total = len(report.skills_converged) + len(report.commands_converged)
+        assert active_total == 2
+        assert len(report.skills_archived_to_index) == 2
+        idx_file = pdir / "skills" / "harness-compiler" / "references" / "archived_workflows.md"
+        assert idx_file.exists()
+        idx_text = idx_file.read_text(encoding="utf-8")
+        for slug in report.skills_archived_to_index:
+            assert f"`{slug}`" in idx_text
+
     def test_cli_export_agy_help(self) -> None:
         proc = subprocess.run(
             [sys.executable, "-m", "harness_compiler", "export-agy", "--help"],
@@ -1943,5 +1987,6 @@ class TestAntigravityConvergence:
         )
         assert proc.returncode == 0, proc.stderr
         assert "--plugin-name" in proc.stdout
+        assert "--max-skills" in proc.stdout
         assert "--force" in proc.stdout
 

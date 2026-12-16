@@ -12,7 +12,12 @@ import sys
 from pathlib import Path
 from typing import Sequence
 
-from .agy_exporter import DEFAULT_PLUGIN_NAME, export_antigravity_plugin
+from .agy_exporter import (
+    DEFAULT_MAX_DESC_CHARS,
+    DEFAULT_MAX_SKILLS,
+    DEFAULT_PLUGIN_NAME,
+    export_antigravity_plugin,
+)
 from .backfill import DEFAULT_AUDIT_JSON, backfill_top100
 from .meta_loop import compile_harness
 from .models import to_dict
@@ -291,6 +296,8 @@ def _cmd_export_agy(args: argparse.Namespace) -> int:
         "include_commands": not args.no_commands,
         "include_agents": not args.no_agents,
         "include_mcps": not args.no_mcps,
+        "max_skills": 0 if args.all_skills else args.max_skills,
+        "max_desc_chars": args.max_desc_chars,
         "force": args.force,
     }
     if plugins_root is not None:
@@ -309,13 +316,17 @@ def _cmd_export_agy(args: argparse.Namespace) -> int:
         f"{_clean_line(report.source_replay_id)} ({report.replay_verdict})"
     )
     print(
-        f"  Rules           : {len(report.rules_written)} | "
-        f"Skills: {len(report.skills_converged)} | "
-        f"Commands: {len(report.commands_converged)} | "
-        f"Agents: {len(report.agents_converged)} | "
-        f"MCPs: {len(report.mcps_converged)}"
+        f"  Rules           : {len(report.rules_written)} "
+        f"(always_on {report.always_on_rule_bytes:,} B) | "
+        f"Active skills: {len(report.skills_converged) + len(report.commands_converged)} "
+        f"({report.skill_header_chars:,} header chars) | "
+        f"Archived index: {len(report.skills_archived_to_index)}"
     )
-    print(f"  Skipped items   : {len(report.skipped)} | Manifest: {_clean_line(report.manifest_path)}")
+    print(
+        f"  Agents          : {len(report.agents_converged)} | "
+        f"MCPs: {len(report.mcps_converged)} | "
+        f"Skipped: {len(report.skipped)} | Manifest: {_clean_line(report.manifest_path)}"
+    )
     return 0 if all_ok else 1
 
 
@@ -439,6 +450,23 @@ def build_parser() -> argparse.ArgumentParser:
     p_export.add_argument("--no-commands", action="store_true", help="Skip migrating ~/.claude/commands/*.md.")
     p_export.add_argument("--no-agents", action="store_true", help="Skip migrating ~/.claude/agents/*.md.")
     p_export.add_argument("--no-mcps", action="store_true", help="Skip migrating personal ~/.claude.json MCPs.")
+    p_export.add_argument(
+        "--max-skills",
+        type=int,
+        default=DEFAULT_MAX_SKILLS,
+        help=f"Cap active plugin skills to prevent context eviction (default: {DEFAULT_MAX_SKILLS}; 0 = unlimited).",
+    )
+    p_export.add_argument(
+        "--all-skills",
+        action="store_true",
+        help="Uncap active plugin skills (overrides --max-skills).",
+    )
+    p_export.add_argument(
+        "--max-desc-chars",
+        type=int,
+        default=DEFAULT_MAX_DESC_CHARS,
+        help=f"Max characters per SKILL.md description header (default: {DEFAULT_MAX_DESC_CHARS}).",
+    )
     p_export.add_argument("--force", action="store_true", help="Bypass PROMOTE verdict guard.")
     p_export.add_argument("--json", action="store_true", help="Emit ConvergenceReport JSON.")
     p_export.set_defaults(func=_cmd_export_agy)

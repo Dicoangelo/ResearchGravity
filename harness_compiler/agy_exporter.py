@@ -31,6 +31,59 @@ DEFAULT_CLAUDE_JSON = Path.home() / ".claude.json"
 DEFAULT_AGY_MCP_CONFIG = Path.home() / ".gemini" / "config" / "mcp_config.json"
 
 MAX_RULE_BYTES = 24_000
+DEFAULT_MAX_SKILLS = 30
+DEFAULT_MAX_DESC_CHARS = 120
+
+# High-leverage personal skills prioritized when packing inside Antigravity's
+# customization context budget so built-in/other plugin skills are never evicted.
+PINNED_CORE_SKILLS: tuple[str, ...] = (
+    "harness-compiler",
+    "deep-research",
+    "ground-truth",
+    "harness-build",
+    "build-pipeline",
+    "quality-sweep",
+    "verification-loop",
+    "unified-memory",
+    "brain-sync",
+    "memory-sync",
+    "control-room",
+    "supermax",
+    "context-budget",
+    "data-arch-guard",
+    "mcp-server-patterns",
+    "loop-design",
+    "debug",
+    "arch",
+    "refactor",
+    "test",
+    "pr",
+    "humanizer",
+    "musk-algorithm",
+    "security-scan",
+    "notebooklm",
+    "reconstruct-report",
+    "gen-studio",
+    "grok-studio",
+    "higgsfield-studio",
+    "cinematic-gen",
+    "jobs",
+    "o1-tracker",
+)
+
+# Sections in ~/.claude/CLAUDE.md that belong strictly to meta-vengine work and
+# should load progressively via trigger: model_decision instead of always_on.
+META_VENGINE_SECTION_PREFIXES: tuple[str, ...] = (
+    "Overview",
+    "Architecture",
+    "Directory Structure",
+    "Key Components",
+    "Commands",
+    "Testing",
+    "Key Data Files",
+    "Current Metrics",
+    "Learned Patterns",
+)
 
 # Employer-scoped MCP servers already managed by `ezra-workspace`.
 EZRA_MCP_SERVERS = frozenset(
@@ -124,8 +177,11 @@ class ConvergenceReport:
     token_reduction_pct: float
     avg_grounded_recall: float
     rules_written: list[dict[str, Any]] = field(default_factory=list)
+    always_on_rule_bytes: int = 0
     skills_converged: list[str] = field(default_factory=list)
     commands_converged: list[str] = field(default_factory=list)
+    skills_archived_to_index: list[str] = field(default_factory=list)
+    skill_header_chars: int = 0
     agents_converged: list[str] = field(default_factory=list)
     mcps_converged: list[str] = field(default_factory=list)
     mcps_requiring_variables: list[dict[str, Any]] = field(default_factory=list)
@@ -223,8 +279,23 @@ def _normalize_placeholders(body: str) -> str:
     return _strip_em_dashes(out)
 
 
-def _format_skill_md(name: str, description: str, body: str) -> str:
-    clean_desc = _normalize_placeholders(re.sub(r"\s+", " ", description).strip())
+def _trim_description(text: str, max_chars: int = DEFAULT_MAX_DESC_CHARS) -> str:
+    """Trim a skill description cleanly on a word boundary for context budget hygiene."""
+    cleaned = _normalize_placeholders(re.sub(r"\s+", " ", text).strip())
+    if max_chars <= 0 or len(cleaned) <= max_chars:
+        return cleaned
+    cut = cleaned[: max_chars - 3].rsplit(" ", 1)[0].rstrip(" ,;:-")
+    return f"{cut}..." if cut else cleaned[: max_chars - 3] + "..."
+
+
+def _format_skill_md(
+    name: str,
+    description: str,
+    body: str,
+    *,
+    max_desc_chars: int = DEFAULT_MAX_DESC_CHARS,
+) -> str:
+    clean_desc = _trim_description(description, max_chars=max_desc_chars)
     if not clean_desc:
         clean_desc = f"Personal workflow skill for {name}."
     yaml_desc = json.dumps(clean_desc, ensure_ascii=False)
@@ -308,6 +379,31 @@ def _strip_markdown_sections(text: str, heading_prefixes: tuple[str, ...]) -> tu
     return "\n".join(kept).strip(), removed
 
 
+def _split_markdown_sections(
+    text: str,
+    extract_prefixes: tuple[str, ...],
+) -> tuple[str, str, list[str]]:
+    """Split level-2 markdown sections into (remaining_text, extracted_text, extracted_headings)."""
+    lines = text.splitlines()
+    kept: list[str] = []
+    extracted: list[str] = []
+    extracted_headings: list[str] = []
+    extracting = False
+    for line in lines:
+        if re.match(r"^##\s+", line):
+            heading = re.sub(r"^##\s+", "", line).strip()
+            if any(heading.lower().startswith(p.lower()) for p in extract_prefixes):
+                extracting = True
+                extracted_headings.append(heading)
+            else:
+                extracting = False
+        if extracting:
+            extracted.append(line)
+        else:
+            kept.append(line)
+    return "\n".join(kept).strip(), "\n".join(extracted).strip(), extracted_headings
+
+
 def _compile_sovereign_rules(
     claude_home: Path,
     *,
@@ -317,7 +413,7 @@ def _compile_sovereign_rules(
     token_reduction_pct: float,
     avg_grounded_recall: float,
 ) -> tuple[dict[str, str], list[str]]:
-    """Compile pruned, provenance-tagged Antigravity rules from personal sources."""
+    """Compile pruned, progressive-disclosure Antigravity rules from personal sources."""
     removed_sections: list[str] = []
     files: dict[str, str] = {}
 
@@ -336,26 +432,58 @@ def _compile_sovereign_rules(
         "",
         "# Sovereign Personal Harness (Converged from ResearchGravity Substrate)",
         "",
-        "Personal and Metaventions AI operating rules converged by `harness_compiler`.",
+        "Universal cross-repo personal and Metaventions AI invariants converged by `harness_compiler`.",
         "Employer-scoped work rules stay strictly isolated in their separate workspace plugin.",
+        "Repo-specific `meta-vengine` architecture and CLI maps load on demand via `rules/meta-vengine.md`.",
         "",
     ]
 
     if claude_md_path.exists():
         raw_claude = claude_md_path.read_text(encoding="utf-8", errors="replace")
-        # Strip EZRA/Copilot section (owned by ezra-workspace) and auto-generated ephemeral block.
+        # Strip EZRA/Copilot section (owned by ezra-workspace).
         cleaned, rem = _strip_markdown_sections(
             raw_claude,
             ("Company Copilot first",),
         )
         removed_sections.extend(f"CLAUDE.md: ## {r} (EZRA-scoped, owned by ezra-workspace)" for r in rem)
-        # Normalize Claude-specific phrasing to agent-agnostic phrasing.
         cleaned = cleaned.replace("guidance to Claude Code", "guidance to the agent")
         cleaned = re.sub(r"^#\s+CLAUDE\.md\s*\n+", "", cleaned)
         cleaned = _strip_em_dashes(cleaned)
-        if not _has_ezra_content(cleaned):
+
+        # Progressively split meta-vengine-specific sections into a model_decision rule
+        # so universal always_on context stays lean across unrelated workspaces.
+        universal_part, mv_part, mv_headings = _split_markdown_sections(
+            cleaned, META_VENGINE_SECTION_PREFIXES
+        )
+        # Drop leading meta-vengine intro sentence from universal_part if meta-vengine split occurred.
+        if mv_headings:
+            universal_part = re.sub(
+                r"^This file provides guidance to the agent when working with the meta-vengine codebase\.\s*",
+                "",
+                universal_part,
+            ).strip()
+            if mv_part and not _has_ezra_content(mv_part):
+                mv_rule = (
+                    "---\n"
+                    "trigger: model_decision\n"
+                    'description: "Use when working on meta-vengine, DQ/HSRGS routing, '
+                    'Cognitive OS, co-evolution scripts, or observatory dashboards."\n'
+                    "---\n\n"
+                    f"<!-- provenance: ~/.claude/CLAUDE.md | progressive_split={len(mv_headings)}_sections "
+                    f"| run_id={run_id} -->\n\n"
+                    "# Meta-Vengine Codebase Reference\n\n"
+                    f"{mv_part}\n"
+                )
+                if len(mv_rule.encode("utf-8")) > MAX_RULE_BYTES:
+                    raise ValueError(
+                        f"Compiled rules/meta-vengine.md exceeds 24 KB limit "
+                        f"({len(mv_rule.encode('utf-8'))} > {MAX_RULE_BYTES} bytes)."
+                    )
+                files["meta-vengine.md"] = mv_rule
+
+        if universal_part and not _has_ezra_content(universal_part):
             sections.append("<!-- provenance: ~/.claude/CLAUDE.md | shadow_replay=PROMOTE -->")
-            sections.append(cleaned.strip())
+            sections.append(universal_part.strip())
             sections.append("")
 
     if gotchas_path.exists():
@@ -409,13 +537,21 @@ def _compile_sovereign_rules(
     return files, removed_sections
 
 
-def _render_harness_compiler_skill() -> str:
+def _render_harness_compiler_skill(archived_count: int = 0) -> str:
+    archive_note = ""
+    if archived_count > 0:
+        archive_note = (
+            "\n## On-Demand Archived Workflows\n\n"
+            f"{archived_count} lower-frequency personal workflows are indexed in "
+            "[archived_workflows.md](./references/archived_workflows.md) to keep Antigravity's "
+            "live skill budget eviction-free. Read that file whenever Dico requests a niche "
+            "personal slash command not listed in the active top skills.\n"
+        )
     return _format_skill_md(
         name="harness-compiler",
         description=(
-            "Run the Sovereign Meta-Harness Compiler (anti-rot audit, 60-task personal eval suite, "
-            "SkillOS audit, Phase 2 shadow-replay A/B benchmark, and Phase 3 Antigravity plugin "
-            "convergence) from /Users/dicoangelo/projects/apps/researchgravity."
+            "Run Sovereign Meta-Harness Compiler: anti-rot audit, 60-task shadow replay, "
+            "SkillOS curation, and Antigravity plugin convergence."
         ),
         body=(
             "# Sovereign Meta-Harness Compiler\n\n"
@@ -441,6 +577,7 @@ def _render_harness_compiler_skill() -> str:
             "- Never touch employer-scoped paths or work plugins.\n"
             "- Default shadow replay is `$0` deterministic (`live=False`); ask before `--live`.\n"
             "- Open `~/.agent-core/harness-compiler/latest_report.html` after compiling if Dico wants the dashboard.\n"
+            f"{archive_note}"
         ),
     )
 
@@ -603,6 +740,75 @@ def _convert_mcp_servers(
     return servers, vars_needed
 
 
+@dataclass
+class _SkillCandidate:
+    slug: str
+    kind: str  # "dir_skill" | "flat_skill" | "command"
+    src_path: Path
+    description: str
+    body: str
+    copy_dir: Path | None = None
+    rank_score: float = 0.0
+
+
+def _build_skillos_scores(receipt: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    scores: dict[str, dict[str, Any]] = {}
+    for entry in receipt.get("skill_report", {}).get("skills", []) or []:
+        if not isinstance(entry, dict):
+            continue
+        name = _slugify(str(entry.get("name", "")))
+        if name:
+            scores[name] = entry
+    return scores
+
+
+def _rank_skill_candidate(
+    cand: _SkillCandidate,
+    skillos_index: dict[str, dict[str, Any]],
+) -> float:
+    """Rank candidate skills for context-budget packing using SkillOS + core priority."""
+    pinned_pos = {name: idx for idx, name in enumerate(PINNED_CORE_SKILLS)}
+    score = 0.0
+    if cand.slug in pinned_pos:
+        # Preserve deterministic priority order for pinned Sovereign Core workflows.
+        score += 1000.0 - float(pinned_pos[cand.slug]) * 5.0
+    if cand.kind == "dir_skill":
+        score += 40.0
+    elif cand.kind == "flat_skill":
+        score += 20.0
+    else:
+        score += 10.0
+
+    audit = skillos_index.get(cand.slug)
+    if audit:
+        score += float(audit.get("usage_hits", 0)) * 15.0
+        score += float(audit.get("portable_score", 0.0)) * 0.25
+        action = str(audit.get("action", "")).upper()
+        if action == "KEEP":
+            score += 15.0
+        elif action in ("MERGE", "PRUNE"):
+            score -= 60.0
+    return score
+
+
+def _render_archived_workflows_index(archived: list[_SkillCandidate]) -> str:
+    lines = [
+        "# Archived Personal Workflows (On-Demand Index)",
+        "",
+        "These lower-frequency personal skills and slash commands were archived out of the active",
+        "Antigravity skill header budget by SkillOS budget packing so built-in and core plugin",
+        "skills are never evicted. Read any source file below on demand at zero context-budget cost.",
+        "",
+        "| Workflow | Kind | Source Path | Summary |",
+        "|---|---|---|---|",
+    ]
+    for c in sorted(archived, key=lambda x: x.slug):
+        summary = _trim_description(c.description, max_chars=110).replace("|", "/")
+        lines.append(f"| `{c.slug}` | {c.kind} | `{c.src_path}` | {summary} |")
+    lines.append("")
+    return "\n".join(lines)
+
+
 def export_antigravity_plugin(
     *,
     plugin_name: str = DEFAULT_PLUGIN_NAME,
@@ -615,6 +821,8 @@ def export_antigravity_plugin(
     include_commands: bool = True,
     include_agents: bool = True,
     include_mcps: bool = True,
+    max_skills: int = DEFAULT_MAX_SKILLS,
+    max_desc_chars: int = DEFAULT_MAX_DESC_CHARS,
     force: bool = False,
 ) -> ConvergenceReport:
     """Converge a verified compiler run into a reversible Antigravity plugin."""
@@ -670,32 +878,31 @@ def export_antigravity_plugin(
         avg_grounded_recall=avg_grounded_recall,
     )
     rules_written: list[dict[str, Any]] = []
+    always_on_rule_bytes = 0
     for fname, content in rule_files.items():
         rpath = plugin_dir / "rules" / fname
         rpath.write_text(content, encoding="utf-8")
+        rbytes = len(content.encode("utf-8"))
+        trigger_mode = "always_on" if "trigger: always_on" in content[:120] else "model_decision"
+        if trigger_mode == "always_on":
+            always_on_rule_bytes += rbytes
         rules_written.append(
             {
                 "file": f"rules/{fname}",
-                "bytes": len(content.encode("utf-8")),
-                "under_24kb": len(content.encode("utf-8")) <= MAX_RULE_BYTES,
+                "trigger": trigger_mode,
+                "bytes": rbytes,
+                "under_24kb": rbytes <= MAX_RULE_BYTES,
             }
         )
 
-    # 3. Converge SkillOS bundle (native harness-compiler + dir skills + flat skills + commands).
-    skills_converged: list[str] = []
-    commands_converged: list[str] = []
-    written_skill_names: set[str] = set()
-
-    # Always emit native harness-compiler skill.
-    hc_dir = plugin_dir / "skills" / "harness-compiler"
-    hc_dir.mkdir(parents=True, exist_ok=True)
-    (hc_dir / "SKILL.md").write_text(_render_harness_compiler_skill(), encoding="utf-8")
-    skills_converged.append("harness-compiler")
-    written_skill_names.add("harness-compiler")
+    # 3. Collect and budget-pack SkillOS bundle (preventing Antigravity context eviction).
+    skillos_index = _build_skillos_scores(receipt)
+    candidates: list[_SkillCandidate] = []
+    seen_slugs: set[str] = {"harness-compiler"}
 
     claude_skills_dir = claude_home / "skills"
     if claude_skills_dir.exists():
-        # 3a. Directory skills (copy whole folder + normalize SKILL.md frontmatter).
+        # 3a. Directory skills
         for entry in sorted(claude_skills_dir.iterdir()):
             if entry.name.startswith(".") or not entry.is_dir():
                 continue
@@ -706,7 +913,7 @@ def export_antigravity_plugin(
                 skipped.append({"item": f"skill:{entry.name}", "reason": "EZRA-scoped (owned by ezra-workspace)"})
                 continue
             slug = _slugify(entry.name)
-            if slug in existing_skills or slug in written_skill_names:
+            if slug in existing_skills or slug in seen_slugs:
                 skipped.append({"item": f"skill:{entry.name}", "reason": "Already installed in Antigravity"})
                 continue
             raw_md = skill_md.read_text(encoding="utf-8", errors="replace")
@@ -715,13 +922,19 @@ def export_antigravity_plugin(
                 continue
             meta, body = _parse_frontmatter(raw_md)
             desc = meta.get("description") or _derive_description(body, slug)
-            dst_dir = plugin_dir / "skills" / slug
-            shutil.copytree(entry, dst_dir, dirs_exist_ok=True)
-            (dst_dir / "SKILL.md").write_text(_format_skill_md(slug, desc, body), encoding="utf-8")
-            skills_converged.append(slug)
-            written_skill_names.add(slug)
+            cand = _SkillCandidate(
+                slug=slug,
+                kind="dir_skill",
+                src_path=skill_md,
+                description=desc,
+                body=body,
+                copy_dir=entry,
+            )
+            cand.rank_score = _rank_skill_candidate(cand, skillos_index)
+            candidates.append(cand)
+            seen_slugs.add(slug)
 
-        # 3b. Flat .md skills (excluding vendored READMEs and duplicates).
+        # 3b. Flat .md skills (excluding vendored READMEs and duplicates)
         for entry in sorted(claude_skills_dir.glob("*.md")):
             if entry.name in SKIPPED_FLAT_SKILL_FILES:
                 skipped.append({"item": f"skill:{entry.name}", "reason": "Documentation note, not a skill"})
@@ -730,7 +943,7 @@ def export_antigravity_plugin(
                 skipped.append({"item": f"skill:{entry.name}", "reason": "EZRA-scoped (owned by ezra-workspace)"})
                 continue
             slug = _slugify(entry.stem)
-            if slug in existing_skills or slug in written_skill_names:
+            if slug in existing_skills or slug in seen_slugs:
                 skipped.append({"item": f"skill:{entry.name}", "reason": "Already installed or duplicated"})
                 continue
             raw_md = entry.read_text(encoding="utf-8", errors="replace")
@@ -739,13 +952,18 @@ def export_antigravity_plugin(
                 continue
             meta, body = _parse_frontmatter(raw_md)
             desc = meta.get("description") or _derive_description(body, slug)
-            dst_dir = plugin_dir / "skills" / slug
-            dst_dir.mkdir(parents=True, exist_ok=True)
-            (dst_dir / "SKILL.md").write_text(_format_skill_md(slug, desc, body), encoding="utf-8")
-            skills_converged.append(slug)
-            written_skill_names.add(slug)
+            cand = _SkillCandidate(
+                slug=slug,
+                kind="flat_skill",
+                src_path=entry,
+                description=desc,
+                body=body,
+            )
+            cand.rank_score = _rank_skill_candidate(cand, skillos_index)
+            candidates.append(cand)
+            seen_slugs.add(slug)
 
-    # 3c. Personal slash commands -> Antigravity skills.
+    # 3c. Personal slash commands -> Antigravity skills
     claude_cmds_dir = claude_home / "commands"
     if include_commands and claude_cmds_dir.exists():
         for entry in sorted(claude_cmds_dir.glob("*.md")):
@@ -753,7 +971,7 @@ def export_antigravity_plugin(
                 skipped.append({"item": f"command:{entry.stem}", "reason": "EZRA-scoped (owned by ezra-workspace)"})
                 continue
             slug = _slugify(entry.stem)
-            if slug in existing_skills or slug in written_skill_names:
+            if slug in existing_skills or slug in seen_slugs:
                 skipped.append({"item": f"command:{entry.stem}", "reason": "Already installed or covered by skill"})
                 continue
             raw_md = entry.read_text(encoding="utf-8", errors="replace")
@@ -762,11 +980,61 @@ def export_antigravity_plugin(
                 continue
             meta, body = _parse_frontmatter(raw_md)
             desc = meta.get("description") or _derive_description(body, slug)
-            dst_dir = plugin_dir / "skills" / slug
+            cand = _SkillCandidate(
+                slug=slug,
+                kind="command",
+                src_path=entry,
+                description=desc,
+                body=body,
+            )
+            cand.rank_score = _rank_skill_candidate(cand, skillos_index)
+            candidates.append(cand)
+            seen_slugs.add(slug)
+
+    # Sort descending by SkillOS + core priority rank, then pack inside max_skills budget.
+    candidates.sort(key=lambda c: (-c.rank_score, c.slug))
+    if max_skills > 0:
+        # Reserve 1 slot for native `harness-compiler`.
+        slot_budget = max(0, max_skills - 1)
+        active_cands = candidates[:slot_budget]
+        archived_cands = candidates[slot_budget:]
+    else:
+        active_cands = candidates
+        archived_cands = []
+
+    skills_converged: list[str] = ["harness-compiler"]
+    commands_converged: list[str] = []
+    skills_archived_to_index = [c.slug for c in archived_cands]
+
+    # Always emit native harness-compiler skill + on-demand archived workflows reference.
+    hc_dir = plugin_dir / "skills" / "harness-compiler"
+    hc_dir.mkdir(parents=True, exist_ok=True)
+    (hc_dir / "SKILL.md").write_text(
+        _render_harness_compiler_skill(archived_count=len(archived_cands)),
+        encoding="utf-8",
+    )
+    if archived_cands:
+        ref_dir = hc_dir / "references"
+        ref_dir.mkdir(parents=True, exist_ok=True)
+        (ref_dir / "archived_workflows.md").write_text(
+            _render_archived_workflows_index(archived_cands),
+            encoding="utf-8",
+        )
+
+    for cand in active_cands:
+        dst_dir = plugin_dir / "skills" / cand.slug
+        if cand.copy_dir is not None:
+            shutil.copytree(cand.copy_dir, dst_dir, dirs_exist_ok=True)
+        else:
             dst_dir.mkdir(parents=True, exist_ok=True)
-            (dst_dir / "SKILL.md").write_text(_format_skill_md(slug, desc, body), encoding="utf-8")
-            commands_converged.append(slug)
-            written_skill_names.add(slug)
+        (dst_dir / "SKILL.md").write_text(
+            _format_skill_md(cand.slug, cand.description, cand.body, max_desc_chars=max_desc_chars),
+            encoding="utf-8",
+        )
+        if cand.kind == "command":
+            commands_converged.append(cand.slug)
+        else:
+            skills_converged.append(cand.slug)
 
     # 4. Converge personal subagents.
     agents_converged: list[str] = []
@@ -842,11 +1110,13 @@ def export_antigravity_plugin(
     bad_frontmatter: list[str] = []
     em_dash_files: list[str] = []
     ezra_leak_files: list[str] = []
+    skill_header_chars = 0
     for sk_file in sorted((plugin_dir / "skills").rglob("SKILL.md")):
         txt = sk_file.read_text(encoding="utf-8", errors="replace")
         meta, _ = _parse_frontmatter(txt)
         if meta.get("name") != sk_file.parent.name or not meta.get("description"):
             bad_frontmatter.append(str(sk_file.relative_to(plugin_dir)))
+        skill_header_chars += len(sk_file.parent.name) + len(str(sk_file)) + len(meta.get("description", ""))
         if "\u2014" in txt:
             em_dash_files.append(str(sk_file.relative_to(plugin_dir)))
         if _has_ezra_content(txt):
@@ -890,8 +1160,11 @@ def export_antigravity_plugin(
         token_reduction_pct=token_reduction_pct,
         avg_grounded_recall=avg_grounded_recall,
         rules_written=rules_written,
+        always_on_rule_bytes=always_on_rule_bytes,
         skills_converged=skills_converged,
         commands_converged=commands_converged,
+        skills_archived_to_index=skills_archived_to_index,
+        skill_header_chars=skill_header_chars,
         agents_converged=agents_converged,
         mcps_converged=mcps_converged,
         mcps_requiring_variables=mcps_requiring_vars,
