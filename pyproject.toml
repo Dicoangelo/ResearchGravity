@@ -35,6 +35,7 @@ packages = [
     "critic",
     "delegation",
     "graph",
+    "harness_compiler",
     "mcp_raw",
     "notebooklm_mcp",
     "storage",

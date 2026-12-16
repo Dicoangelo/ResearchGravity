@@ -1,0 +1,406 @@
+"""1-command CLI for the Sovereign Meta-Harness Compiler.
+
+Invoked via `python3 -m harness_compiler <command>`:
+  audit | eval-build | skills | compile | shadow-replay | backfill-top100 | status
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Sequence
+
+from .backfill import DEFAULT_AUDIT_JSON, backfill_top100
+from .meta_loop import compile_harness
+from .models import to_dict
+from .personal_eval import build_personal_eval_suite
+from .rot_auditor import run_rot_audit
+from .shadow_replay import run_shadow_replay
+from .skill_curator import run_skill_curation
+from .store import ANTIGRAVITY_DB, COMPILER_DB, COMPILER_HOME, CompilerStore
+
+
+def _clean_line(text: object) -> str:
+    return str(text).replace("\u2014", " - ").replace("\u2013", "-")
+
+
+def _emit_json(payload: object) -> None:
+    print(json.dumps(payload, indent=2, sort_keys=False))
+
+
+def _cmd_audit(args: argparse.Namespace) -> int:
+    paths = [Path(p) for p in args.paths] if args.paths else None
+    out_dir = Path(args.out_dir) if args.out_dir else None
+    db_path = Path(args.db) if args.db else ANTIGRAVITY_DB
+
+    report = run_rot_audit(paths=paths, db_path=db_path, out_dir=out_dir)
+    if args.json:
+        _emit_json(to_dict(report))
+        return 0
+
+    print("Catastrophic Remembering Anti-Rot Audit (arXiv:2608.11095)")
+    print(
+        f"  Scanned files : {report.scanned_files} | Rules: {report.total_rules} "
+        f"| Tokens: {report.total_tokens:,}"
+    )
+    print(
+        f"  Risk score    : {report.overall_risk_score:.1f} / 100 "
+        f"| Provenance: {report.provenance_coverage_pct:.1f}%"
+    )
+    print(
+        f"  Prunable est. : {report.estimated_prunable_tokens:,} tok "
+        f"({report.prunable_pct:.1f}%) | Duplicates: {report.duplicate_rules}"
+    )
+    if report.candidate_diff_path:
+        print(f"  Candidate diff: {_clean_line(report.candidate_diff_path)}")
+    for fsum in sorted(report.files, key=lambda f: f.catastrophic_risk_score, reverse=True)[:10]:
+        print(
+            f"  - {_clean_line(fsum.file_path)}: {fsum.total_tokens:,} tok, "
+            f"{fsum.rule_count} rules, prov {fsum.provenance_coverage_pct:.1f}%, "
+            f"risk {fsum.catastrophic_risk_score:.1f}"
+        )
+    return 0
+
+
+def _cmd_eval_build(args: argparse.Namespace) -> int:
+    db_path = Path(args.db) if args.db else ANTIGRAVITY_DB
+    out_path = Path(args.out) if args.out else None
+
+    suite = build_personal_eval_suite(
+        db_path=db_path,
+        out_path=out_path,
+        instruction_tokens=args.instruction_tokens,
+        max_tasks=args.max_tasks,
+    )
+    if args.json:
+        _emit_json(to_dict(suite))
+        return 0
+
+    fm = suite.freehand_meter
+    print("Personal Trajectory Eval Suite & Freehand Meter (arXiv:2612.02442)")
+    print(f"  Tasks extracted : {suite.task_count} | Output: {_clean_line(suite.suite_path)}")
+    if suite.by_category:
+        cats = ", ".join(f"{k}={v}" for k, v in sorted(suite.by_category.items()))
+        print(f"  Categories      : {_clean_line(cats)}")
+    print(
+        f"  Freehand meter  : shell_calls={fm.shell_tool_calls:,}, "
+        f"memory_items={fm.memory_items:,}, "
+        f"context_tax={fm.instruction_overhead_ratio * 100.0:.2f}%, "
+        f"cage_reduction={fm.recommended_cage_reduction_pct:.1f}%"
+    )
+    for row in suite.model_matrix[:6]:
+        print(
+            f"  - {_clean_line(row.model)}: n={row.samples:,}, "
+            f"avg_dq={row.avg_dq:.3f} (min {row.min_dq:.3f}, max {row.max_dq:.3f})"
+        )
+    return 0
+
+
+def _cmd_skills(args: argparse.Namespace) -> int:
+    skill_dirs = [Path(d) for d in args.dirs] if args.dirs else None
+    db_path = Path(args.db) if args.db else ANTIGRAVITY_DB
+
+    report = run_skill_curation(skill_dirs=skill_dirs, db_path=db_path)
+    if args.json:
+        _emit_json(to_dict(report))
+        return 0
+
+    ac = report.action_counts or {}
+    print("SkillOS Cross-Backbone Skill Curation (arXiv:2605.06614)")
+    print(
+        f"  Total skills    : {report.total_skills} | Total tokens: {report.total_tokens:,} "
+        f"| Avg portability: {report.avg_portability:.1f} / 100"
+    )
+    print(
+        f"  Actions         : KEEP={ac.get('KEEP', 0)}, "
+        f"PORTABILIZE={ac.get('PORTABILIZE', 0)}, "
+        f"MERGE={ac.get('MERGE', 0)}, PRUNE={ac.get('PRUNE', 0)}"
+    )
+    flagged = [s for s in report.skills if s.action != "KEEP"]
+    for entry in sorted(flagged, key=lambda s: (s.action, s.portable_score))[:12]:
+        print(
+            f"  - [{entry.action}] {_clean_line(entry.name)}: "
+            f"port={entry.portable_score:.0f}, tok={entry.tokens:,}, hits={entry.usage_hits}"
+        )
+    return 0
+
+
+def _cmd_compile(args: argparse.Namespace) -> int:
+    paths = [Path(p) for p in args.paths] if args.paths else None
+    skill_dirs = [Path(d) for d in args.skill_dirs] if args.skill_dirs else None
+    db_path = Path(args.db) if args.db else ANTIGRAVITY_DB
+    out_home = Path(args.out_home) if args.out_home else COMPILER_HOME
+
+    if args.compiler_db:
+        compiler_db = Path(args.compiler_db)
+    elif args.out_home and Path(args.out_home).resolve() != COMPILER_HOME.resolve():
+        compiler_db = out_home / "harness_compiler.db"
+    else:
+        compiler_db = COMPILER_DB
+
+    receipt = compile_harness(
+        paths=paths,
+        skill_dirs=skill_dirs,
+        db_path=db_path,
+        compiler_db=compiler_db,
+        out_home=out_home,
+    )
+    if args.json:
+        _emit_json(to_dict(receipt))
+        return 0
+
+    rot = receipt.rot_report
+    ev = receipt.eval_suite
+    sk = receipt.skill_report
+    vbc = "PASS" if receipt.passed_verify_before_commit else "FAIL"
+    passed_n = sum(1 for g in receipt.gate_checks if g.get("passed"))
+
+    print("Sovereign Meta-Harness Compiler Run Complete")
+    print(f"  Run ID          : {_clean_line(receipt.run_id)}")
+    print(f"  Verify-Before   : {vbc} ({passed_n}/{len(receipt.gate_checks)} gates passed)")
+    print(
+        f"  Anti-Rot Audit  : {rot.scanned_files} files, {rot.total_rules} rules, "
+        f"{rot.total_tokens:,} tok, risk {rot.overall_risk_score:.1f}/100, "
+        f"prunable {rot.estimated_prunable_tokens:,} tok ({rot.prunable_pct:.1f}%)"
+    )
+    print(
+        f"  Personal Eval   : {ev.task_count} tasks, "
+        f"cage_reduction={ev.freehand_meter.recommended_cage_reduction_pct:.1f}%, "
+        f"models={len(ev.model_matrix)}"
+    )
+    print(
+        f"  SkillOS Curate  : {sk.total_skills} skills, "
+        f"avg_portability={sk.avg_portability:.1f}/100"
+    )
+    print(f"  Paper Proposals : {len(receipt.paper_proposals)} shadow replay items")
+    shadow_path = Path(receipt.run_dir) / "shadow_replay.json"
+    if shadow_path.exists():
+        try:
+            sr = json.loads(shadow_path.read_text(encoding="utf-8"))
+            print(
+                f"  Shadow Replay   : {sr.get('verdict')} ({sr.get('mode')}, "
+                f"{sr.get('tasks_evaluated')} tasks, "
+                f"{int(sr.get('baseline_tokens', 0)):,} -> {int(sr.get('candidate_tokens', 0)):,} tok "
+                f"-{float(sr.get('token_reduction_pct', 0.0)):.2f}%, "
+                f"recall {float(sr.get('avg_grounded_recall', 0.0)) * 100.0:.1f}%, "
+                f"signal {float(sr.get('signal_density_lift_pct', 0.0)):+.2f}%)"
+            )
+        except (OSError, ValueError, TypeError):
+            pass
+    for gate in receipt.gate_checks:
+        tag = "PASS" if gate.get("passed") else "FAIL"
+        print(f"  - [{tag}] {_clean_line(gate.get('gate'))}: {_clean_line(gate.get('detail'))}")
+    if receipt.report_html_path:
+        print(f"  HTML Dashboard  : {_clean_line(receipt.report_html_path)}")
+    if receipt.report_md_path:
+        print(f"  Markdown Report : {_clean_line(receipt.report_md_path)}")
+    return 0
+
+
+def _cmd_shadow_replay(args: argparse.Namespace) -> int:
+    out_home = Path(args.out_home) if args.out_home else COMPILER_HOME
+    out_dir = Path(args.out_dir) if args.out_dir else None
+    db_path = Path(args.db) if args.db else ANTIGRAVITY_DB
+
+    report = run_shadow_replay(
+        out_dir=out_dir,
+        live=args.live,
+        limit=args.limit,
+        model=args.model,
+        db_path=db_path,
+        out_home=out_home,
+    )
+    if args.json:
+        _emit_json(to_dict(report))
+        return 0
+
+    passed_n = sum(1 for g in report.gate_checks if g.get("passed"))
+    print("Phase 2 Shadow-Replay A/B Benchmark (arXiv:2603.28052 + arXiv:2612.02442)")
+    print(
+        f"  Run ID          : {_clean_line(report.run_id)} | "
+        f"Verdict: {report.verdict} | Mode: {report.mode}"
+    )
+    print(
+        f"  Tasks Evaluated : {report.tasks_evaluated} | "
+        f"Gates: {passed_n}/{len(report.gate_checks)} passed"
+    )
+    print(
+        f"  Token Footprint : {report.baseline_tokens:,} -> {report.candidate_tokens:,} tok "
+        f"(-{report.token_reduction_pct:.2f}%)"
+    )
+    print(
+        f"  Grounded Recall : {report.avg_grounded_recall * 100.0:.1f}% | "
+        f"Signal Density: {report.avg_signal_density_baseline:.4f} -> "
+        f"{report.avg_signal_density_candidate:.4f} ({report.signal_density_lift_pct:+.2f}%)"
+    )
+    print(
+        f"  Projected Lift  : {report.projected_instruction_lift_pct:+.2f}% | "
+        f"Composite Delta: {report.composite_delta:+.4f}"
+    )
+    for gate in report.gate_checks:
+        tag = "PASS" if gate.get("passed") else "FAIL"
+        print(f"  - [{tag}] {_clean_line(gate.get('gate'))}: {_clean_line(gate.get('detail'))}")
+    for cat, stats in sorted(report.by_category.items()):
+        print(
+            f"  * {_clean_line(cat)} (n={int(stats.get('tasks', 0))}): "
+            f"recall {float(stats.get('avg_grounded_recall', 0.0)) * 100.0:.1f}%, "
+            f"lift {float(stats.get('signal_density_lift_pct', 0.0)):+.2f}%, "
+            f"delta {float(stats.get('avg_score_delta', 0.0)):+.4f}"
+        )
+    if report.trace_path:
+        print(f"  Replay Trace    : {_clean_line(report.trace_path)}")
+    return 0
+
+
+def _cmd_backfill_top100(args: argparse.Namespace) -> int:
+    audit_json = Path(args.audit_json) if args.audit_json else DEFAULT_AUDIT_JSON
+    db_path = Path(args.db) if args.db else ANTIGRAVITY_DB
+
+    summary = backfill_top100(
+        audit_json=audit_json,
+        db_path=db_path,
+        dry_run=args.dry_run,
+        fetch_arxiv=not args.no_fetch,
+    )
+    if args.json:
+        _emit_json(summary)
+        return 0
+
+    mode = "DRY-RUN" if summary.get("dry_run") else "APPLIED"
+    print(f"Top 100 ResearchGravity Backfill ({mode})")
+    print(f"  Audit source     : {_clean_line(audit_json)}")
+    print(f"  Missed papers    : {summary.get('total_missed', 0)}")
+    if summary.get("dry_run"):
+        print(f"  Would insert     : {summary.get('would_insert', 0)}")
+    else:
+        print(f"  Inserted         : {summary.get('inserted', 0)}")
+        print(f"  arXiv enriched   : {summary.get('arxiv_fetched', 0)}")
+    print(f"  Skipped existing : {summary.get('skipped_existing', 0)}")
+    return 0
+
+
+def _cmd_status(args: argparse.Namespace) -> int:
+    compiler_db = Path(args.compiler_db) if args.compiler_db else COMPILER_DB
+    store = CompilerStore(compiler_db)
+    runs = store.list_runs(limit=args.limit)
+
+    if args.json:
+        _emit_json({"compiler_db": str(compiler_db), "run_count": len(runs), "runs": runs})
+        return 0
+
+    print(f"Sovereign Meta-Harness Compiler Status ({_clean_line(compiler_db)})")
+    if not runs:
+        print("  No compile runs recorded yet. Run `python3 -m harness_compiler compile`.")
+        return 0
+
+    for run in runs:
+        vbc = "PASS" if run.get("passed_verify_before_commit") else "FAIL"
+        risk = run.get("overall_risk_score")
+        risk_str = f"{float(risk):.1f}" if risk is not None else "-"
+        print(
+            f"  - {_clean_line(run.get('run_id'))} | {vbc} | "
+            f"risk={risk_str} | tasks={run.get('eval_task_count', '-')} | "
+            f"skills={run.get('skill_count', '-')} | {_clean_line(run.get('created_at', ''))}"
+        )
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="python3 -m harness_compiler",
+        description=(
+            "Sovereign Meta-Harness Compiler: Anti-Rot Auditor, Personal Eval Suite, "
+            "SkillOS Curator, Paper-to-Harness Bridge, and Black Amethyst Dashboard."
+        ),
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_audit = sub.add_parser("audit", help="Run Catastrophic Remembering instruction anti-rot audit.")
+    p_audit.add_argument("--paths", nargs="+", help="Instruction files or root directories to audit.")
+    p_audit.add_argument("--db", help="Optional path to antigravity.db (read-only).")
+    p_audit.add_argument("--out-dir", help="Optional directory to write pruned_candidates.md.")
+    p_audit.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p_audit.set_defaults(func=_cmd_audit)
+
+    p_eval = sub.add_parser("eval-build", help="Build Personal Trajectory Eval Suite and Freehand Meter.")
+    p_eval.add_argument("--max-tasks", type=int, default=60, help="Maximum eval tasks to extract.")
+    p_eval.add_argument("--out", help="Output path for personal_eval_suite.jsonl.")
+    p_eval.add_argument("--db", help="Optional path to antigravity.db (read-only).")
+    p_eval.add_argument("--instruction-tokens", type=int, default=0, help="Scanned instruction token count.")
+    p_eval.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p_eval.set_defaults(func=_cmd_eval_build)
+
+    p_skills = sub.add_parser("skills", help="Run SkillOS cross-backbone skill curation audit.")
+    p_skills.add_argument("--dirs", nargs="+", help="Skill or command directories to scan.")
+    p_skills.add_argument("--db", help="Optional path to antigravity.db (read-only).")
+    p_skills.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p_skills.set_defaults(func=_cmd_skills)
+
+    p_compile = sub.add_parser("compile", help="Run full Sovereign Meta-Harness Compiler outer loop.")
+    p_compile.add_argument("--paths", nargs="+", help="Instruction files or root directories to audit.")
+    p_compile.add_argument("--skill-dirs", nargs="+", help="Optional skill directories to audit.")
+    p_compile.add_argument("--db", help="Optional path to antigravity.db (read-only).")
+    p_compile.add_argument("--compiler-db", help="Optional path to harness_compiler.db.")
+    p_compile.add_argument("--out-home", help="Output home directory for runs/ and latest reports.")
+    p_compile.add_argument("--json", action="store_true", help="Emit full CompileRunReceipt JSON.")
+    p_compile.set_defaults(func=_cmd_compile)
+
+    p_replay = sub.add_parser(
+        "shadow-replay",
+        help="Run Phase 2 Shadow-Replay A/B benchmark on Baseline vs Candidate rules.",
+    )
+    p_replay.add_argument(
+        "--limit",
+        type=int,
+        default=5,
+        help="Max hard tasks sent to live judge when --live is enabled (capped at 5).",
+    )
+    p_replay.add_argument(
+        "--live",
+        action="store_true",
+        help="Enable bounded live LLM A/B judging via gemini-api (default: deterministic $0).",
+    )
+    p_replay.add_argument(
+        "--model",
+        default="gemini-4-hydrogen",
+        help="Model passed to gemini-api generate when --live is set.",
+    )
+    p_replay.add_argument(
+        "--out-home",
+        help="Compiler home directory for loading latest_receipt.json and storing traces.",
+    )
+    p_replay.add_argument(
+        "--out-dir",
+        help="Optional explicit directory to write shadow_replay.json and JSONL trace.",
+    )
+    p_replay.add_argument("--db", help="Optional path to antigravity.db (read-only).")
+    p_replay.add_argument("--json", action="store_true", help="Emit ShadowReplayReport JSON.")
+    p_replay.set_defaults(func=_cmd_shadow_replay)
+
+    p_backfill = sub.add_parser("backfill-top100", help="Backfill missed AlphaXiv Top 100 papers safely.")
+    p_backfill.add_argument("--audit-json", help="Path to top100_rg_audit.json.")
+    p_backfill.add_argument("--db", help="Optional path to antigravity.db.")
+    p_backfill.add_argument("--dry-run", action="store_true", help="Report missed papers without writing.")
+    p_backfill.add_argument("--no-fetch", action="store_true", help="Skip live arXiv API metadata fetch.")
+    p_backfill.add_argument("--json", action="store_true", help="Emit JSON summary.")
+    p_backfill.set_defaults(func=_cmd_backfill_top100)
+
+    p_status = sub.add_parser("status", help="List recent compile runs stored in CompilerStore.")
+    p_status.add_argument("--limit", type=int, default=10, help="Maximum recent runs to display.")
+    p_status.add_argument("--compiler-db", help="Optional path to harness_compiler.db.")
+    p_status.add_argument("--json", action="store_true", help="Emit JSON output.")
+    p_status.set_defaults(func=_cmd_status)
+
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
