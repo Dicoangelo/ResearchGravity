@@ -9,6 +9,7 @@ Eval Suite before any live mutation is ever promoted.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import subprocess
@@ -478,21 +479,34 @@ def _run_live_judge(
     candidate_tokens: int,
     model: str,
 ) -> tuple[str | None, str]:
-    """Compare Baseline vs Candidate prompt snippets via gemini-api generate CLI.
+    """Compare Baseline vs Candidate snippets via blind A/B swap (Colosseum-safe).
 
-    Always enforces a strict timeout and falls back gracefully to deterministic
-    evaluation if the CLI is missing, unauthenticated, times out, or errors.
+    Masks raw token totals and randomizes Option A / Option B placement per task_id
+    so the judge cannot exploit positional bias or prompt-leaked token hints.
+    Always enforces a strict timeout and falls back gracefully to deterministic mode.
     """
-    base_block = "\n".join(f"- {s}" for s in baseline_snippets[:4]) or "- (no matched rules)"
-    cand_block = "\n".join(f"- {s}" for s in candidate_snippets[:4]) or "- (no matched rules)"
+    _ = (baseline_tokens, candidate_tokens)  # Intentionally masked from judge prompt.
+    base_block = "\n".join(f"- {s}" for s in baseline_snippets[:6]) or "- (no matched rules)"
+    cand_block = "\n".join(f"- {s}" for s in candidate_snippets[:6]) or "- (no matched rules)"
+
+    # Deterministic blind swap per task_id to defeat positional & label collusion.
+    digest = hashlib.sha256(task.task_id.encode("utf-8")).digest()
+    candidate_is_a = (digest[0] % 2) == 0
+    if candidate_is_a:
+        opt_a, opt_b = cand_block, base_block
+        blind_tag = "[blind:A=cand]"
+    else:
+        opt_a, opt_b = base_block, cand_block
+        blind_tag = "[blind:B=cand]"
+
     prompt = (
-        "You are an impartial harness A/B judge. Compare two agent instruction sets "
-        "for the task below. Prefer the set that preserves all critical guardrails "
-        "with lower token overhead and higher signal density.\n"
+        "You are an impartial harness A/B judge. Compare Option A vs Option B below "
+        "for the engineering task. Prefer the option that preserves critical guardrails "
+        "with clearer wording and less redundant noise. Return tie if equivalent.\n"
         f"Task ({task.category}, {task.difficulty}): {_sanitize(task.prompt_summary, max_len=180)}\n"
-        f"Baseline ({baseline_tokens} tok):\n{base_block}\n"
-        f"Candidate ({candidate_tokens} tok):\n{cand_block}\n"
-        'Respond with JSON only: {"winner":"candidate"|"baseline"|"tie","note":"<=100 chars"}'
+        f"Option A:\n{opt_a}\n"
+        f"Option B:\n{opt_b}\n"
+        'Respond with JSON only: {"winner":"option_a"|"option_b"|"tie","note":"<=90 chars"}'
     )
     if is_ezra_path(prompt) or contains_secret(prompt):
         return None, "fallback:deterministic (safety filter blocked live prompt)"
@@ -528,6 +542,16 @@ def _run_live_judge(
     if not raw_out:
         return None, "fallback:deterministic (empty response)"
 
+    def _decode_winner(label: str) -> str | None:
+        low = label.strip().lower()
+        if low == "option_a":
+            return "candidate" if candidate_is_a else "baseline"
+        if low == "option_b":
+            return "baseline" if candidate_is_a else "candidate"
+        if low in ("candidate", "baseline", "tie"):
+            return low
+        return None
+
     winner: str | None = None
     note = ""
     json_match = re.search(r"\{[^{}]*\}", raw_out, re.DOTALL)
@@ -535,26 +559,25 @@ def _run_live_judge(
         try:
             parsed = json.loads(json_match.group(0))
             if isinstance(parsed, dict):
-                cand_winner = str(parsed.get("winner", "")).strip().lower()
-                if cand_winner in ("candidate", "baseline", "tie"):
-                    winner = cand_winner
-                note = _sanitize(parsed.get("note", ""), max_len=120)
+                winner = _decode_winner(str(parsed.get("winner", "")))
+                note = _sanitize(parsed.get("note", ""), max_len=100)
         except json.JSONDecodeError:
             winner = None
 
     if winner is None:
         lowered = raw_out.lower()
-        for label in ("candidate", "baseline", "tie"):
+        for label in ("option_a", "option_b", "candidate", "baseline", "tie"):
             if re.search(rf"\b{label}\b", lowered):
-                winner = label
-                note = _sanitize(raw_out, max_len=120)
+                winner = _decode_winner(label)
+                note = _sanitize(raw_out, max_len=100)
                 break
 
     if winner is None:
         return None, "fallback:deterministic (unparseable judge output)"
     if is_ezra_path(note) or contains_secret(note):
         note = f"live judge selected {winner}"
-    return winner, note or f"live judge selected {winner}"
+    final_note = f"{blind_tag} {note}" if note else f"{blind_tag} live judge selected {winner}"
+    return winner, _sanitize(final_note, max_len=120)
 
 
 def _resolve_target_dirs(
@@ -731,11 +754,11 @@ def run_shadow_replay(
                 continue
             if rule.status == "ACTIVE_GROUNDED":
                 base_grounded_hits.append(rule)
+            if len(base_snippets) < 6:
+                base_snippets.append(_sanitize(rule.text, max_len=140))
             if _is_signal_rule(rule):
                 canonical_id = rule.duplicate_of or rule.rule_id
                 base_signal_ids.add(canonical_id)
-                if len(base_snippets) < 4:
-                    base_snippets.append(_sanitize(rule.text, max_len=140))
 
         cand_grounded_hits: list[RuleRecord] = []
         cand_signal_ids: set[str] = set()
@@ -748,7 +771,7 @@ def run_shadow_replay(
             if _is_signal_rule(rule):
                 canonical_id = rule.duplicate_of or rule.rule_id
                 cand_signal_ids.add(canonical_id)
-                if len(cand_snippets) < 4:
+                if len(cand_snippets) < 6:
                     cand_snippets.append(_sanitize(rule.text, max_len=140))
 
         base_snippets_by_task[task.task_id] = base_snippets

@@ -19,6 +19,7 @@ from .agy_exporter import (
     export_antigravity_plugin,
 )
 from .backfill import DEFAULT_AUDIT_JSON, backfill_top100
+from .frontier_arbitrage import cure_rot_patches, run_frontier_arbitrage
 from .meta_loop import compile_harness
 from .models import to_dict
 from .personal_eval import build_personal_eval_suite
@@ -330,6 +331,88 @@ def _cmd_export_agy(args: argparse.Namespace) -> int:
     return 0 if all_ok else 1
 
 
+def _cmd_arbitrage(args: argparse.Namespace) -> int:
+    audit_json = Path(args.audit_json) if args.audit_json else DEFAULT_AUDIT_JSON
+    db_path = Path(args.db) if args.db else ANTIGRAVITY_DB
+    out_home = Path(args.out_home) if args.out_home else COMPILER_HOME
+
+    report = run_frontier_arbitrage(
+        audit_json=audit_json,
+        db_path=db_path,
+        out_home=out_home,
+        top_n=args.top,
+        seed=args.seed,
+        n_permutations=args.permutations,
+    )
+    if args.json:
+        _emit_json(to_dict(report))
+        return 0
+
+    pc = report.placebo_control
+    ca = report.colosseum_audit
+    print(f"Adversarial Immune & Frontier Arbitrage ({'PASS' if report.passed_safety_gates else 'HOLD'})")
+    print(
+        f"  Run ID          : {_clean_line(report.run_id)} "
+        f"(receipt={_clean_line(report.receipt_run_id)}, replay={_clean_line(report.shadow_replay_run_id)})"
+    )
+    print(
+        f"  Dead-Salmon     : {pc.verdict} (N={pc.n_permutations}, seed={pc.seed}, "
+        f"delta {pc.observed_composite_delta:+.4f} vs null {pc.placebo_mean_delta:+.4f}, "
+        f"z={pc.z_score:.2f}, p={pc.p_value_delta:.5f}, live_p={pc.p_value_live_judge})"
+    )
+    print(
+        f"  Colosseum Audit : {ca.verdict} "
+        f"(judged={ca.live_judged_count}, leaks={ca.prompt_hint_leaks}, unblinded={ca.unblinded_count})"
+    )
+    print(
+        f"  Mind-Virus R0   : {len(report.mind_virus_alerts)} alerts | "
+        f"Top 100 papers: {report.total_top100_papers} ({report.backfilled_53_count} backfilled)"
+    )
+    for m in report.top_matches[:6]:
+        tag = "BF53" if m.is_backfilled_53 else "CAPT"
+        print(
+            f"  - [{m.arbitrage_score:5.1f}] [{tag}] {_clean_line(m.paper_id)} "
+            f"({m.target_pillar}) -> {_clean_line(m.title[:68])}"
+        )
+    print(f"  Report          : {_clean_line(report.report_md_path)}")
+    return 0
+
+
+def _cmd_cure_rot(args: argparse.Namespace) -> int:
+    paths = [Path(p) for p in args.paths] if args.paths else None
+    patches_dir = Path(args.patches_dir) if args.patches_dir else None
+    db_path = Path(args.db) if args.db else ANTIGRAVITY_DB
+    out_home = Path(args.out_home) if args.out_home else COMPILER_HOME
+
+    report = cure_rot_patches(
+        paths=paths,
+        top_n=args.top,
+        patches_dir=patches_dir,
+        apply=args.apply,
+        db_path=db_path,
+        out_home=out_home,
+    )
+    if args.json:
+        _emit_json(to_dict(report))
+        return 0
+
+    mode = "DRY-RUN" if report.dry_run else "APPLIED"
+    print(f"Anti-Rot Unified Patch Generator ({mode})")
+    print(
+        f"  Files targeted  : {report.files_targeted} | "
+        f"Tokens saved: {report.total_tokens_saved:,} | "
+        f"Grounded preserved: {report.grounded_preserved_pct:.1f}%"
+    )
+    print(f"  Patches dir     : {_clean_line(report.patches_dir)}")
+    for p in report.patches:
+        print(
+            f"  - {p.repo}: {p.tokens_before:,} -> {p.tokens_after:,} tok "
+            f"(grounded={p.rules_preserved_grounded}, stripped={p.rules_stripped}, "
+            f"folded={p.rules_folded_cross_repo}, annotated={p.rules_annotated}) -> {_clean_line(p.patch_file)}"
+        )
+    return 0
+
+
 def _cmd_status(args: argparse.Namespace) -> int:
     compiler_db = Path(args.compiler_db) if args.compiler_db else COMPILER_DB
     store = CompilerStore(compiler_db)
@@ -470,6 +553,32 @@ def build_parser() -> argparse.ArgumentParser:
     p_export.add_argument("--force", action="store_true", help="Bypass PROMOTE verdict guard.")
     p_export.add_argument("--json", action="store_true", help="Emit ConvergenceReport JSON.")
     p_export.set_defaults(func=_cmd_export_agy)
+
+    p_arb = sub.add_parser(
+        "arbitrage",
+        help="Run Phase 4 Adversarial Immune Gates (Dead-Salmon, Mind-Virus, Colosseum) and Top 100 paper arbitrage.",
+    )
+    p_arb.add_argument("--top", type=int, default=15, help="Number of top paper arbitrage matches to return.")
+    p_arb.add_argument("--seed", type=int, default=42, help="Deterministic RNG seed for Dead-Salmon placebo.")
+    p_arb.add_argument("--permutations", type=int, default=100, help="Number of equal-budget placebo trials.")
+    p_arb.add_argument("--audit-json", help="Path to top100_rg_audit.json.")
+    p_arb.add_argument("--db", help="Optional path to antigravity.db (read-only).")
+    p_arb.add_argument("--out-home", help="Compiler home directory containing latest_receipt.json.")
+    p_arb.add_argument("--json", action="store_true", help="Emit FrontierArbitrageReport JSON.")
+    p_arb.set_defaults(func=_cmd_arbitrage)
+
+    p_cure = sub.add_parser(
+        "cure-rot",
+        help="Generate non-destructive unified .patch files curing rot in top personal repos.",
+    )
+    p_cure.add_argument("--top", type=int, default=5, help="Number of worst-bloated personal files to patch.")
+    p_cure.add_argument("--paths", nargs="+", help="Optional explicit personal instruction files/roots.")
+    p_cure.add_argument("--patches-dir", help="Output directory for .patch files.")
+    p_cure.add_argument("--apply", action="store_true", help="Apply verified patches to live files (default: dry-run).")
+    p_cure.add_argument("--db", help="Optional path to antigravity.db (read-only).")
+    p_cure.add_argument("--out-home", help="Compiler home directory.")
+    p_cure.add_argument("--json", action="store_true", help="Emit CureRotReport JSON.")
+    p_cure.set_defaults(func=_cmd_cure_rot)
 
     p_status = sub.add_parser("status", help="List recent compile runs stored in CompilerStore.")
     p_status.add_argument("--limit", type=int, default=10, help="Maximum recent runs to display.")
