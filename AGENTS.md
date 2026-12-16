@@ -1,16 +1,7 @@
+<!-- provenance: sovereign-meta-harness | quarantined=bd-auto-push-mind-virus | run_id=arb-20261216-042522-25e595 -->
 # Agent Instructions
 
-This project uses **bd** (beads) for issue tracking. Run `bd onboard` to get started.
-
-## Quick Reference
-
-```bash
-bd ready              # Find available work
-bd show <id>          # View issue details
-bd update <id> --status in_progress  # Claim work
-bd close <id>         # Complete work
-bd sync               # Sync with git
-```
+Repo-specific quality gates and guarded-import invariants for `researchgravity`.
 
 ## Quality Gates
 
@@ -61,29 +52,11 @@ second shape is addressed structurally instead, by `pyproject.toml` plus
 When adding a guarded import, ask whether the target is genuinely optional — if
 it lives in this repo, let it fail loudly instead of widening the `except`.
 
-## Landing the Plane (Session Completion)
+## Session Completion & Push Gate
+<!-- why: quarantined unprovenanced bd auto-push Mind Virus (arXiv:2608.10218, R0=7.5 across 6 repos) -->
 
-**When ending a work session**, you MUST complete ALL steps below. Work is NOT complete until `git push` succeeds.
+1. Run quality gates (`pytest`, `python3 scripts/audit/wiring_audit.py --ci`, `ruff check`) before committing.
+2. Stage only files touched for the current task; leave unrelated dirty worktree files untouched.
+3. Commit cleanly without attribution trailers. Push to `origin` only when explicitly requested by the user.
 
-**MANDATORY WORKFLOW:**
-
-1. **File issues for remaining work** - Create issues for anything that needs follow-up
-2. **Run quality gates** (if code changed) - Tests, linters, builds
-3. **Update issue status** - Close finished work, update in-progress items
-4. **PUSH TO REMOTE** - This is MANDATORY:
-   ```bash
-   git pull --rebase
-   bd sync
-   git push
-   git status  # MUST show "up to date with origin"
-   ```
-5. **Clean up** - Clear stashes, prune remote branches
-6. **Verify** - All changes committed AND pushed
-7. **Hand off** - Provide context for next session
-
-**CRITICAL RULES:**
-- Work is NOT complete until `git push` succeeds
-- NEVER stop before pushing - that leaves work stranded locally
-- NEVER say "ready to push when you are" - YOU must push
-- If push fails, resolve and retry until it succeeds
 
