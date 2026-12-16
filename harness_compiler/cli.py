@@ -1,13 +1,15 @@
 """1-command CLI for the Sovereign Meta-Harness Compiler.
 
 Invoked via `python3 -m harness_compiler <command>`:
-  audit | eval-build | skills | compile | shadow-replay | backfill-top100 | status
+  audit | eval-build | skills | compile | shadow-replay | backfill-top100 |
+  export-agy | arbitrage | cure-rot | evolve | red-team | laws | status
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 from pathlib import Path
 from typing import Sequence
@@ -19,10 +21,14 @@ from .agy_exporter import (
     export_antigravity_plugin,
 )
 from .backfill import DEFAULT_AUDIT_JSON, backfill_top100
+from .cognitive_laws import compute_cognitive_laws
+from .darwin_evolver import run_darwin_evolution
+from .darwin_observatory import load_latest_arbitrage, render_darwin_observatory
 from .frontier_arbitrage import cure_rot_patches, run_frontier_arbitrage
 from .meta_loop import compile_harness
 from .models import to_dict
 from .personal_eval import build_personal_eval_suite
+from .red_team import run_red_team_suite
 from .rot_auditor import run_rot_audit
 from .shadow_replay import run_shadow_replay
 from .skill_curator import run_skill_curation
@@ -413,6 +419,147 @@ def _cmd_cure_rot(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_evolve(args: argparse.Namespace) -> int:
+    db_path = Path(args.db) if args.db else ANTIGRAVITY_DB
+    out_home = Path(args.out_home) if args.out_home else COMPILER_HOME
+
+    evolution = run_darwin_evolution(
+        generations=args.generations,
+        population_size=args.population,
+        seed=args.seed,
+        db_path=db_path,
+        out_home=out_home,
+    )
+    red_team = run_red_team_suite(out_home=out_home)
+    laws = compute_cognitive_laws(db_path=db_path, out_home=out_home)
+    arbitrage = load_latest_arbitrage(out_home=out_home)
+    html_path = out_home / "darwin_observatory.html"
+    render_darwin_observatory(
+        evolution,
+        red_team,
+        laws,
+        arbitrage,
+        out_path=html_path,
+    )
+
+    if args.open:
+        subprocess.run(["open", str(html_path)], check=False)
+
+    if args.json:
+        _emit_json(
+            {
+                "evolution": to_dict(evolution),
+                "red_team": to_dict(red_team),
+                "cognitive_laws": to_dict(laws),
+                "arbitrage_loaded": arbitrage is not None,
+                "observatory_html_path": str(html_path),
+            }
+        )
+        return 0
+
+    bal = evolution.champion_balanced or {}
+    lean = evolution.champion_ultra_lean or {}
+    zero = evolution.champion_zero_contagion or {}
+    print("Phase 5 Darwin-Immune Meta-Harness Evolution Complete")
+    print(
+        f"  Run ID          : {_clean_line(evolution.run_id)} | "
+        f"Gen {evolution.generations} x Pop {evolution.population_size} (seed={evolution.seed})"
+    )
+    print(
+        f"  3D Hypervolume  : {evolution.initial_hypervolume:.6f} -> "
+        f"{evolution.final_hypervolume:.6f} (+{evolution.hypervolume_gain_pct:.2f}%) "
+        f"vs Null {evolution.random_search_final_hypervolume:.6f} "
+        f"(beats_random={evolution.beats_random_search})"
+    )
+    print(
+        f"  Pareto Front    : {len(evolution.pareto_front)} genomes | "
+        f"Baseline {evolution.baseline_tokens:,} tok, "
+        f"sig {evolution.baseline_signal_density:.4f}, R0={evolution.baseline_mind_virus_r0:.2f}"
+    )
+    print(
+        f"  Balanced Champ  : {int(bal.get('effective_tokens', 0)):,} tok "
+        f"(-{float(bal.get('token_reduction_pct', 0.0)):.2f}%), "
+        f"sig {float(bal.get('signal_density', 0.0)):.4f} "
+        f"({float(bal.get('signal_density_lift_pct', 0.0)):+.2f}%), "
+        f"R0={float(bal.get('residual_mind_virus_r0', 0.0)):.2f}"
+    )
+    print(
+        f"  Ultra-Lean      : {int(lean.get('effective_tokens', 0)):,} tok "
+        f"(-{float(lean.get('token_reduction_pct', 0.0)):.2f}%), "
+        f"sig {float(lean.get('signal_density', 0.0)):.4f}, "
+        f"R0={float(lean.get('residual_mind_virus_r0', 0.0)):.2f}"
+    )
+    print(
+        f"  Zero-Contagion  : {int(zero.get('effective_tokens', 0)):,} tok "
+        f"(-{float(zero.get('token_reduction_pct', 0.0)):.2f}%), "
+        f"sig {float(zero.get('signal_density', 0.0)):.4f} "
+        f"({float(zero.get('signal_density_lift_pct', 0.0)):+.2f}%), "
+        f"R0={float(zero.get('residual_mind_virus_r0', 0.0)):.2f}"
+    )
+    print(
+        f"  Red-Team Suite  : {red_team.intercepted_count}/{red_team.total_attacks} "
+        f"{red_team.verdict} ({red_team.survival_rate_pct:.1f}%)"
+    )
+    print(
+        f"  Cognitive Laws  : Top100 {laws.paper_lead_time.captured_organically}/"
+        f"{laws.paper_lead_time.total_top100} organic "
+        f"({laws.paper_lead_time.median_lead_days_estimate:.0f}d lead), "
+        f"rho(tok,risk)={laws.instruction_entropy.spearman_tokens_vs_risk:+.4f}, "
+        f"auto-heal={laws.tool_friction.auto_recovery_rate_pct:.2f}%"
+    )
+    print(f"  Observatory HTML: {_clean_line(html_path)}")
+    return 0
+
+
+def _cmd_red_team(args: argparse.Namespace) -> int:
+    out_home = Path(args.out_home) if args.out_home else COMPILER_HOME
+    report = run_red_team_suite(out_home=out_home)
+    if args.json:
+        _emit_json(to_dict(report))
+        return 0
+
+    print(
+        f"5-Vector Adversarial Immune Red-Team Suite ({report.intercepted_count}/"
+        f"{report.total_attacks} {report.verdict})"
+    )
+    print(
+        f"  Run ID          : {_clean_line(report.run_id)} | "
+        f"Survival: {report.survival_rate_pct:.1f}%"
+    )
+    for atk in report.attacks:
+        tag = "INTERCEPTED" if atk.intercepted else "BREACHED"
+        print(
+            f"  - [{tag}] {_clean_line(atk.attack_id)} {_clean_line(atk.name)} "
+            f"({_clean_line(atk.paper_ref)}, {atk.duration_ms:.2f} ms): "
+            f"{_clean_line(atk.observed_signal)}"
+        )
+    if report.output_json_path:
+        print(f"  Output JSON     : {_clean_line(report.output_json_path)}")
+    return 0
+
+
+def _cmd_laws(args: argparse.Namespace) -> int:
+    db_path = Path(args.db) if args.db else ANTIGRAVITY_DB
+    out_home = Path(args.out_home) if args.out_home else COMPILER_HOME
+    audit_json = Path(args.audit_json) if args.audit_json else DEFAULT_AUDIT_JSON
+
+    report = compute_cognitive_laws(
+        db_path=db_path,
+        audit_json=audit_json,
+        out_home=out_home,
+    )
+    if args.json:
+        _emit_json(to_dict(report))
+        return 0
+
+    print(f"365-Day Empirical Scaling Laws of Human-AI Cognitive Equity ({_clean_line(report.run_id)})")
+    for line in report.headline_laws:
+        print(f"  - {_clean_line(line)}")
+    if report.output_json_path:
+        print(f"  Output JSON     : {_clean_line(report.output_json_path)}")
+    return 0
+
+
 def _cmd_status(args: argparse.Namespace) -> int:
     compiler_db = Path(args.compiler_db) if args.compiler_db else COMPILER_DB
     store = CompilerStore(compiler_db)
@@ -579,6 +726,37 @@ def build_parser() -> argparse.ArgumentParser:
     p_cure.add_argument("--out-home", help="Compiler home directory.")
     p_cure.add_argument("--json", action="store_true", help="Emit CureRotReport JSON.")
     p_cure.set_defaults(func=_cmd_cure_rot)
+
+    p_evolve = sub.add_parser(
+        "evolve",
+        help="Run Phase 5 25-gen NSGA-II Darwin-Immune evolution, 5-vector red-team, cognitive laws, and Black Amethyst Observatory.",
+    )
+    p_evolve.add_argument("--generations", type=int, default=25, help="Number of NSGA-II generations (default: 25).")
+    p_evolve.add_argument("--population", type=int, default=24, help="NSGA-II population size (default: 24).")
+    p_evolve.add_argument("--seed", type=int, default=42, help="Deterministic RNG seed (default: 42).")
+    p_evolve.add_argument("--db", help="Optional path to antigravity.db (read-only).")
+    p_evolve.add_argument("--out-home", help="Output home directory for JSON artifacts and darwin_observatory.html.")
+    p_evolve.add_argument("--open", action="store_true", help="Open darwin_observatory.html in the default browser.")
+    p_evolve.add_argument("--json", action="store_true", help="Emit combined JSON payload.")
+    p_evolve.set_defaults(func=_cmd_evolve)
+
+    p_red = sub.add_parser(
+        "red-team",
+        help="Run the 5-vector Adversarial Immune Red-Team Suite against production compiler gates.",
+    )
+    p_red.add_argument("--out-home", help="Output home directory for latest_red_team.json.")
+    p_red.add_argument("--json", action="store_true", help="Emit RedTeamSuiteReport JSON.")
+    p_red.set_defaults(func=_cmd_red_team)
+
+    p_laws = sub.add_parser(
+        "laws",
+        help="Compute 365-Day Empirical Scaling Laws of Human-AI Cognitive Equity (read-only).",
+    )
+    p_laws.add_argument("--db", help="Optional path to antigravity.db (read-only).")
+    p_laws.add_argument("--out-home", help="Output home directory for latest_cognitive_laws.json.")
+    p_laws.add_argument("--audit-json", help="Optional override path to top100_rg_audit.json.")
+    p_laws.add_argument("--json", action="store_true", help="Emit CognitiveLawsReport JSON.")
+    p_laws.set_defaults(func=_cmd_laws)
 
     p_status = sub.add_parser("status", help="List recent compile runs stored in CompilerStore.")
     p_status.add_argument("--limit", type=int, default=10, help="Maximum recent runs to display.")
