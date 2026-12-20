@@ -18,10 +18,10 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Sessions-8,159-4a0080?style=for-the-badge" alt="Sessions" />
-  <img src="https://img.shields.io/badge/Findings-34,141-00d9ff?style=for-the-badge" alt="Findings" />
-  <img src="https://img.shields.io/badge/Papers-8,055-10b981?style=for-the-badge" alt="Papers" />
-  <img src="https://img.shields.io/badge/URLs-8,980-1a1a2e?style=for-the-badge" alt="URLs" />
+  <img src="https://img.shields.io/badge/Sessions-8,162-4a0080?style=for-the-badge" alt="Sessions" />
+  <img src="https://img.shields.io/badge/Findings-34,202-00d9ff?style=for-the-badge" alt="Findings" />
+  <img src="https://img.shields.io/badge/Papers-8,426-10b981?style=for-the-badge" alt="Papers" />
+  <img src="https://img.shields.io/badge/URLs-9,032-1a1a2e?style=for-the-badge" alt="URLs" />
 </p>
 
 <p align="center">

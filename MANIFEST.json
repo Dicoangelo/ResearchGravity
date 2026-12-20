@@ -1,0 +1,19 @@
+{
+  "caveat": "Self-reported local database counts as of timestamp_utc; cached README mirrors may lag until synced.",
+  "content_sha256": "6ff91c74c3bd27c9d6f3e6777080477cd9f6d65a6125ffedfcde358e4d5e44b1",
+  "counts": {
+    "findings": 34202,
+    "papers": 8426,
+    "sessions": 8162,
+    "urls": 9032
+  },
+  "denominators": {
+    "findings": "total rows in findings table across all sessions",
+    "papers": "distinct rows in papers table (arXiv IDs / DOIs)",
+    "sessions": "total rows in sessions table (active + archived)",
+    "urls": "distinct (session_id, url) rows in urls table"
+  },
+  "schema": "researchgravity.manifest.v1",
+  "source_db": "antigravity.db (local read-only snapshot)",
+  "timestamp_utc": "2026-12-20T00:03:25+00:00"
+}
