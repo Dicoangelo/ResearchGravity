@@ -7,6 +7,11 @@ Packages the Round-2 hardened Dream Council engines and coupled AION runtime:
 - AutoGenesis (`autogenesis_reactor.py`): Epistemic Reaction Network, Feinberg deficiency,
   and Hordijk-Steel Max-E-RAF with Lawvere exteriority
 - AION (`aion_engine.py`): Coupled 5-arm simulation and frontier blueprint execution
+- Phase-3 Applied Engines:
+  - ExpanderCS & AION-Shield (`expandercs.py`, `proofs_expandercs.py`, `aion_shield.py`)
+  - TokaLCS (`tokalcs.py`)
+  - DiracGlass & SYK-RIP (`dirac_glass.py`, `syk_sensing.py`, `proofs_syk_clifford.py`)
+  - RicciDiff (`riccidiff.py`, `proofs_riccidiff.py`)
 """
 
 from __future__ import annotations
@@ -221,6 +226,114 @@ def run_aion_demo(
     }
 
 
+from .tokalcs import run_tokalcs_demo
+
+
+def run_aion_prove_all(with_omega: bool = False) -> dict[str, Any]:
+    """Run all 8 AION Z3+SymPy proof suites (182 checks), optionally plus Omega (219 total)."""
+    from . import proofs_expandercs, proofs_riccidiff, proofs_syk_clifford, tokalcs
+
+    t0 = time.perf_counter()
+    core = run_aion_prove()
+    suites: dict[str, dict[str, Any]] = dict(core["suites"])
+
+    exp = proofs_expandercs.run_all_proofs(write_json=False)
+    suites["expandercs"] = {
+        "total_checks": int(exp["summary"]["total"]),
+        "total_passed": int(exp["summary"]["passed"]),
+        "z3_passed": int(exp["summary"]["z3_passed"]),
+        "z3_total": int(exp["summary"]["z3_total"]),
+        "sympy_passed": int(exp["summary"]["sympy_passed"]),
+        "sympy_total": int(exp["summary"]["sympy_total"]),
+        "all_passed": int(exp["summary"]["passed"]) == int(exp["summary"]["total"]),
+    }
+
+    tok = tokalcs.run_all_proofs(write_json=False)
+    suites["tokalcs"] = {
+        "total_checks": int(tok["total_proofs"]),
+        "total_passed": int(sum(1 for p in tok["proofs"] if p["status"] == "PROVED")),
+        "z3_passed": int(tok["z3_proofs"]),
+        "z3_total": int(tok["z3_proofs"]),
+        "sympy_passed": int(tok["sympy_proofs"]),
+        "sympy_total": int(tok["sympy_proofs"]),
+        "all_passed": bool(tok["all_proved"]),
+    }
+
+    syk = proofs_syk_clifford.run_all_proofs(write_json=False)
+    suites["syk_clifford"] = {
+        "total_checks": int(syk["total_proofs"]),
+        "total_passed": int(syk["proved"]),
+        "z3_passed": int(syk["z3_proofs"]),
+        "z3_total": int(syk["z3_proofs"]),
+        "sympy_passed": int(syk["sympy_proofs"]),
+        "sympy_total": int(syk["sympy_proofs"]),
+        "all_passed": int(syk["proved"]) == int(syk["total_proofs"]) and int(syk["failed"]) == 0,
+    }
+
+    ric = proofs_riccidiff.run_all_proofs(write_json=False, seal=False)
+    ric_z3_total = sum(1 for p in ric["proofs"] if p["engine"] == "Z3")
+    ric_z3_passed = sum(1 for p in ric["proofs"] if p["engine"] == "Z3" and p["status"] == "PROVED")
+    ric_sp_total = sum(1 for p in ric["proofs"] if p["engine"] == "SymPy")
+    ric_sp_passed = sum(1 for p in ric["proofs"] if p["engine"] == "SymPy" and p["status"] == "PROVED")
+    ric_hyb_total = sum(1 for p in ric["proofs"] if p["engine"] == "SymPy+Z3")
+    ric_hyb_passed = sum(1 for p in ric["proofs"] if p["engine"] == "SymPy+Z3" and p["status"] == "PROVED")
+    suites["riccidiff"] = {
+        "total_checks": int(ric["totals"]["total"]),
+        "total_passed": int(ric["totals"]["passed"]),
+        "z3_passed": ric_z3_passed,
+        "z3_total": ric_z3_total,
+        "sympy_passed": ric_sp_passed,
+        "sympy_total": ric_sp_total,
+        "hybrid_passed": ric_hyb_passed,
+        "hybrid_total": ric_hyb_total,
+        "all_passed": bool(ric["totals"]["all_proved"]),
+    }
+
+    aion_total = sum(s["total_checks"] for s in suites.values())
+    aion_passed = sum(s["total_passed"] for s in suites.values())
+    result: dict[str, Any] = {
+        "schema": "researchgravity.aion_prove_all.v1",
+        "with_omega": bool(with_omega),
+        "all_passed": all(s["all_passed"] for s in suites.values()) and (aion_passed == aion_total),
+        "z3_version": core["z3_version"],
+        "sympy_version": core["sympy_version"],
+        "elapsed_seconds": round(time.perf_counter() - t0, 3),
+        "totals": {
+            "aion_checks": aion_total,
+            "aion_passed": aion_passed,
+            "total_checks": aion_total,
+            "total_passed": aion_passed,
+        },
+        "suites": suites,
+    }
+
+    if with_omega:
+        from ..compiler import run_prove_inventions
+
+        omega = run_prove_inventions()
+        core_sum = omega["suites"]["core_inventions"]["summary"]
+        wg_sum = omega["suites"]["wilsongate"]["summary"]
+        ds_sum = omega["suites"]["desitter_search"]["summary"]
+        omega_total = int(core_sum["total_theorems"]) + int(wg_sum["proof_count"]) + int(ds_sum["total_z3_checks"])
+        omega_passed = int(core_sum["passed"]) + (int(wg_sum["proof_count"]) if wg_sum["all_passed"] else 0) + int(ds_sum["passed_z3_checks"])
+        suites["omega_inventions"] = {
+            "total_checks": omega_total,
+            "total_passed": omega_passed,
+            "all_passed": bool(omega["all_passed"]),
+            "core_theorems": int(core_sum["passed"]),
+            "wilsongate_proofs": int(wg_sum["proof_count"]),
+            "desitter_z3_checks": int(ds_sum["passed_z3_checks"]),
+        }
+        result["totals"]["omega_checks"] = omega_total
+        result["totals"]["omega_passed"] = omega_passed
+        result["totals"]["total_checks"] = aion_total + omega_total
+        result["totals"]["total_passed"] = aion_passed + omega_passed
+        result["all_passed"] = result["all_passed"] and bool(omega["all_passed"])
+        result["elapsed_seconds"] = round(time.perf_counter() - t0, 3)
+
+    return result
+
+
 __all__ = [
     "ARM_CONFIGS",
     "ARMS",
@@ -271,6 +384,8 @@ __all__ = [
     "repetition_parity_matrix",
     "run_aion_demo",
     "run_aion_prove",
+    "run_aion_prove_all",
+    "run_tokalcs_demo",
     "silo_js_divergence",
     "simulate_eraf_percolation",
     "simulate_single_trial",
