@@ -28,6 +28,11 @@ cohere>=5.0.0,<6.0.0       # Embeddings (optional, for quality)
 sentence-transformers>=5.0.0,<6.0.0
 numpy>=2.0.0,<3.0.0
 
+# Omega Discovery Compiler (formal verification & spectral/statistical gates)
+z3-solver>=4.15.0,<5.0.0
+sympy>=1.14.0,<2.0.0
+scipy>=1.14.0,<2.0.0
+
 # REPL (V2)
 rich>=14.0.0,<15.0.0       # Terminal UI
 prompt-toolkit>=3.0.0,<4.0.0  # REPL framework (optional)

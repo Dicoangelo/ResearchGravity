@@ -34,6 +34,8 @@ packages = [
     "cpb",
     "critic",
     "delegation",
+    "discovery",
+    "discovery.inventions",
     "graph",
     "harness_compiler",
     "mcp_raw",
