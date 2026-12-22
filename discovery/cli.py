@@ -50,12 +50,47 @@ def _build_parser() -> argparse.ArgumentParser:
     p_demo.add_argument("--compaction-p", type=float, default=0.35, help="Burst compaction rate (default: 0.35)")
     p_demo.add_argument("--lambda-ext", type=float, default=2.0, help="Exterior reaction branching rate")
     p_demo.add_argument("--seed", type=int, default=20261222, help="Deterministic RNG seed")
+
+    p_shield = sub.add_parser(
+        "aion-shield",
+        help="Self-healing context compaction CLI (demo|seal|recover|audit|verify)",
+    )
+    p_shield.add_argument(
+        "shield_args",
+        nargs=argparse.REMAINDER,
+        help="Arguments forwarded to discovery.aion.aion_shield",
+    )
+
+    p_prove_all = sub.add_parser(
+        "aion-prove-all",
+        help="Run all 8 AION Z3+SymPy proof suites (182 checks; 219 with --with-omega)",
+    )
+    p_prove_all.add_argument(
+        "--with-omega",
+        action="store_true",
+        help="Also run the 37 Omega invention proofs (219/219 total)",
+    )
+
+    p_tokalcs = sub.add_parser(
+        "tokalcs-demo",
+        help="Run fast deterministic symplectic TokaLCS demonstration",
+    )
+    p_tokalcs.add_argument(
+        "--n-per-regime", type=int, default=8, help="Scenarios per regime (default: 8)"
+    )
+    p_tokalcs.add_argument("--seed", type=int, default=20261222, help="Deterministic RNG seed")
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    if raw_argv and raw_argv[0] == "aion-shield":
+        from discovery.aion import aion_shield
+
+        return int(aion_shield.main(raw_argv[1:]))
+
     parser = _build_parser()
-    args = parser.parse_args(argv)
+    args = parser.parse_args(raw_argv)
 
     if args.command == "invent":
         outcome = compile_discovery(
@@ -121,6 +156,30 @@ def main(argv: Sequence[str] | None = None) -> int:
             and full["mean_cum_bits_erased"] == 0.0
             and full["max_post_surgery_phi"] <= 1e-12
         )
+        return 0 if ok else 1
+
+    if args.command == "aion-prove-all":
+        from discovery.aion import run_aion_prove_all
+
+        outcome = run_aion_prove_all(with_omega=args.with_omega)
+        print(json.dumps(outcome, indent=2))
+        totals = outcome["totals"]
+        expected = 219 if args.with_omega else 182
+        ok = (
+            outcome["all_passed"]
+            and totals["aion_checks"] == 182
+            and totals["aion_passed"] == 182
+            and totals["total_checks"] == expected
+            and totals["total_passed"] == expected
+        )
+        return 0 if ok else 1
+
+    if args.command == "tokalcs-demo":
+        from discovery.aion import run_tokalcs_demo
+
+        outcome = run_tokalcs_demo(n_per_regime=args.n_per_regime, seed=args.seed)
+        print(json.dumps(outcome, indent=2))
+        ok = outcome["symplectic_preserved"] and outcome["max_numerical_symplectic_det_err"] < 1e-7
         return 0 if ok else 1
 
     parser.error(f"Unknown command: {args.command}")
