@@ -42,6 +42,14 @@ def _build_parser() -> argparse.ArgumentParser:
     )
 
     sub.add_parser("prove-inventions", help="Run Z3/SymPy formal proofs for integrated inventions")
+    sub.add_parser("aion-prove", help="Run all 4 AION/Dream Z3+SymPy proof suites (121 checks)")
+
+    p_demo = sub.add_parser("aion-demo", help="Run fast deterministic coupled 5-arm AION demo")
+    p_demo.add_argument("--trials", type=int, default=10, help="Trials per arm (default: 10)")
+    p_demo.add_argument("--generations", type=int, default=8, help="Generations per trial (default: 8)")
+    p_demo.add_argument("--compaction-p", type=float, default=0.35, help="Burst compaction rate (default: 0.35)")
+    p_demo.add_argument("--lambda-ext", type=float, default=2.0, help="Exterior reaction branching rate")
+    p_demo.add_argument("--seed", type=int, default=20261222, help="Deterministic RNG seed")
     return parser
 
 
@@ -84,6 +92,36 @@ def main(argv: Sequence[str] | None = None) -> int:
         outcome = run_prove_inventions()
         print(json.dumps(outcome, indent=2))
         return 0 if outcome["all_passed"] else 1
+
+    if args.command == "aion-prove":
+        from discovery.aion import run_aion_prove
+
+        outcome = run_aion_prove()
+        print(json.dumps(outcome, indent=2))
+        totals = outcome["totals"]
+        ok = outcome["all_passed"] and totals["total_checks"] == 121 and totals["total_passed"] == 121
+        return 0 if ok else 1
+
+    if args.command == "aion-demo":
+        from discovery.aion import run_aion_demo
+
+        outcome = run_aion_demo(
+            n_trials=args.trials,
+            n_generations=args.generations,
+            compaction_p=args.compaction_p,
+            lambda_ext=args.lambda_ext,
+            seed=args.seed,
+        )
+        print(json.dumps(outcome, indent=2))
+        arms = outcome["arms"]
+        full = arms["full_aion"]
+        ok = (
+            full["survival_rate"] > arms["naive_llm"]["survival_rate"]
+            and full["survival_rate"] > arms["no_autogenesis"]["survival_rate"]
+            and full["mean_cum_bits_erased"] == 0.0
+            and full["max_post_surgery_phi"] <= 1e-12
+        )
+        return 0 if ok else 1
 
     parser.error(f"Unknown command: {args.command}")
     return 2

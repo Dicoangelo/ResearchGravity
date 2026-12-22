@@ -35,6 +35,7 @@ packages = [
     "critic",
     "delegation",
     "discovery",
+    "discovery.aion",
     "discovery.inventions",
     "graph",
     "harness_compiler",
