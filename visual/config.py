@@ -27,35 +27,35 @@ from typing import Dict, Optional
 
 PROFILES: Dict[str, dict] = {
     "max": {
-        "vlm_model": "gemini-3.1-pro-preview",
+        "vlm_model": "gemini-4-neon",
         "image_model": "gemini-nano-banana-3",
         "image_resolution": "4k",
         "max_iterations": 5,
         "cost_budget_per_diagram": 0.50,
         "cost_budget_per_session": 5.00,
-        "description": "Maximum quality - Gemini 3.1 Pro VLM + Nano Banana 3 4K, 5 critic rounds",
+        "description": "Maximum quality - Gemini 4 Neon VLM + Nano Banana 3 4K, 5 critic rounds",
         "est_cost_per_diagram": 0.35,
         "est_time_seconds": 90,
     },
     "max-imagen": {
-        "vlm_model": "gemini-3.1-pro-preview",
+        "vlm_model": "gemini-4-neon",
         "image_model": "gemini-3-pro-image",
         "image_resolution": "2k",
         "max_iterations": 5,
         "cost_budget_per_diagram": 0.60,
         "cost_budget_per_session": 6.00,
-        "description": "High fidelity (legacy max-imagen alias) - Gemini 3.1 Pro VLM + Nano Banana Pro GA 2K, 5 rounds",
+        "description": "High fidelity (legacy max-imagen alias) - Gemini 4 Neon VLM + Nano Banana Pro GA 2K, 5 rounds",
         "est_cost_per_diagram": 0.35,
         "est_time_seconds": 90,
     },
     "balanced": {
-        "vlm_model": "gemini-3-pro-preview",
+        "vlm_model": "gemini-4-neon",
         "image_model": "gemini-nano-banana-3",
         "image_resolution": "2k",
         "max_iterations": 3,
         "cost_budget_per_diagram": 0.30,
         "cost_budget_per_session": 3.00,
-        "description": "Best value - Gemini 3 Pro VLM + Nano Banana 3 2K, 3 rounds",
+        "description": "Best value - Gemini 4 Neon VLM + Nano Banana 3 2K, 3 rounds",
         "est_cost_per_diagram": 0.18,
         "est_time_seconds": 55,
     },
@@ -96,6 +96,24 @@ PROFILES: Dict[str, dict] = {
 
 # All available models for custom profiles
 AVAILABLE_VLM_MODELS = {
+    "gemini-4-neon": {
+        "description": "Frontier default multimodal VLM (Gemini 4 Neon)",
+        "input_cost_per_1m": 2.50,
+        "output_cost_per_1m": 15.00,
+        "context_window": 1_000_000,
+    },
+    "gemini-4-carbon": {
+        "description": "Deepest reasoning multimodal VLM (Gemini 4 Carbon)",
+        "input_cost_per_1m": 3.50,
+        "output_cost_per_1m": 18.00,
+        "context_window": 1_000_000,
+    },
+    "gemini-helium": {
+        "description": "Fast token-efficient multimodal VLM (Gemini Helium)",
+        "input_cost_per_1m": 0.30,
+        "output_cost_per_1m": 1.20,
+        "context_window": 1_000_000,
+    },
     "gemini-3.1-pro-preview": {
         "description": "Latest — advanced agentic intelligence (Gemini 3.1 Pro)",
         "input_cost_per_1m": 2.50,
@@ -238,7 +256,7 @@ class VisualConfig:
     enabled: bool = True
     profile: str = "balanced"  # max, balanced, fast, budget, custom
     google_api_key: Optional[str] = None
-    vlm_model: str = "gemini-2.5-pro"
+    vlm_model: str = "gemini-4-neon"
     image_model: str = "gemini-nano-banana-3"
     image_resolution: str = "2k"
     max_iterations: int = 3

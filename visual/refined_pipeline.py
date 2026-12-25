@@ -454,7 +454,10 @@ class RefinedPipeline:
                 "No Google API key. Set GEMINI_API_KEY or configure in ~/.agent-core/config.json"
             )
         if self._client is None:
-            self._client = genai.Client(api_key=self._api_key)
+            self._client = genai.Client(
+                api_key=self._api_key,
+                http_options={"api_version": "v1beta"},
+            )
         return self._client
 
     def _get_image_cost(self, model: str, resolution: str) -> float:
@@ -561,6 +564,68 @@ class RefinedPipeline:
         client = self._get_client()
 
         effective_model = self.config.image_model
+
+        # Nano Banana 3 / Pro models use the v1beta/interactions endpoint natively
+        if effective_model in ("gemini-nano-banana-3", "gemini-3-pro-image", "gemini-nano-banana-2.1"):
+            import base64
+            import urllib.request
+
+            payload = {
+                "model": effective_model,
+                "input": description,
+                "response_format": {
+                    "type": "image",
+                    "aspect_ratio": aspect_ratio or "16:9",
+                    "image_size": str(resolution or "2K").upper(),
+                },
+            }
+            req = urllib.request.Request(
+                "https://generativelanguage.googleapis.com/v1beta/interactions",
+                data=json.dumps(payload).encode("utf-8"),
+                headers={
+                    "x-goog-api-key": self._api_key,
+                    "Content-Type": "application/json",
+                    "Api-Revision": "2026-05-20",
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=240) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+
+            def _walk_img(obj):
+                if isinstance(obj, dict):
+                    if obj.get("type") == "image" and (obj.get("data") or obj.get("uri")):
+                        return obj.get("data"), obj.get("uri")
+                    for v in obj.values():
+                        r = _walk_img(v)
+                        if r:
+                            return r
+                elif isinstance(obj, list):
+                    for item in obj:
+                        r = _walk_img(item)
+                        if r:
+                            return r
+                return None
+
+            found = _walk_img(data)
+            if found:
+                b64_data, uri = found
+                if b64_data:
+                    image_data = base64.b64decode(b64_data)
+                else:
+                    dl = uri if "alt=media" in uri else (uri + ("&alt=media" if "?" in uri else "?alt=media"))
+                    dreq = urllib.request.Request(dl, headers={"x-goog-api-key": self._api_key})
+                    with urllib.request.urlopen(dreq, timeout=180) as dr:
+                        image_data = dr.read()
+                try:
+                    from PIL import Image as PILImage
+
+                    img = PILImage.open(BytesIO(image_data))
+                    img.convert("RGB").save(str(out_path), "PNG")
+                except ImportError:
+                    out_path.write_bytes(image_data)
+                self._session_cost += self._get_image_cost(effective_model, str(resolution or "2K").upper())
+                return True
 
         parts = [types.Part.from_text(text=description)]
         contents = [types.Content(role="user", parts=parts)]
